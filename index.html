@@ -145,7 +145,7 @@ dialog h3{font-size:20px}
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="restore" accept=".json,application/json" hidden>
 
-<script src="xlsx.full.min.js"></script>
+<script>(()=>{const s=document.createElement('script');s.src='xlsx.full.min.js';s.onerror=()=>{const c=document.createElement('script');c.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';document.head.append(c)};document.head.append(s)})()</script>
 <script>
 {
 const $=i=>document.getElementById(i);

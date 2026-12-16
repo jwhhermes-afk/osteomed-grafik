@@ -73,14 +73,14 @@ https://claude.ai/artifact/Qv6zT6TbT8WXJpcTknwJ4M (slug `c1ac4cff-a959-4b23-a4e4
    https://github.com/jwhhermes-afk/osteomed-grafik/releases/download/apk-latest/grafik-osteomed.apk
    Подпись — `android-key/grafik.keystore` (пароль `osteomed`, алиас `grafik`), не менять, иначе приложение не обновится поверх. Данные — в памяти приложения, файлы — через «Поделиться». Кнопка «назад» телефона работает через history.pushState только в APK (`NATIVE`).
 - На сайте и в APK данные хранятся только на одном устройстве. Перенос — «Дни клиники» → «Копия данных» (файл .json).
-- `xlsx.full.min.js` (SheetJS 0.18.5) лежит рядом, а не на CDN: так работает без интернета в APK. В артефакт его тоже нужно выкладывать (publish_files со всеми файлами).
+- `xlsx.full.min.js` (SheetJS 0.18.5) лежит рядом, а не на CDN: так работает без интернета в APK. В артефакт его выложить нельзя (сервер считает файл двоичным), там страница сама берёт SheetJS с cdnjs, если локального файла нет.
 - Иконки: `android-res/` (Android), `icon-192.png`, `icon-512.png` (сайт, manifest.json).
 
 ## Как выкладывать изменения
 
 1. Править `index.html` (здесь и в `/mnt/project-files/grafik/`).
 2. Проверить: `google-chrome --headless=new --dump-dom` с тестовым скриптом, который жмёт «Составить график».
-3. Закоммитить в main: сайт и APK соберутся сами. Обновить артефакт (publish_files со slug выше: index.html, xlsx.full.min.js, manifest.json, icon-*.png).
+3. Закоммитить в main: сайт и APK соберутся сами. Обновить артефакт (publish_files со slug выше: index.html, manifest.json, icon-*.png).
 4. Не менять формат `S` без конвертации старых данных в `load()` — у владельца уже сохранены данные.
 
 ## Открытые вопросы
