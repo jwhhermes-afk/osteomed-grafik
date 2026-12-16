@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
-    paths: [ 'index.html', 'xlsx.full.min.js', 'manifest.json', 'icon-*.png', '.github/workflows/pages.yml' ]
+    paths: [ 'index.html', 'xlsx.full.min.js', 'manifest.json', 'logo.png', 'icon-*.png', '.github/workflows/pages.yml' ]
 
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
       - name: Собираем сайт
         run: |
           mkdir -p _site
-          cp index.html xlsx.full.min.js manifest.json icon-192.png icon-512.png _site/
+          cp index.html xlsx.full.min.js logo.png manifest.json icon-192.png icon-512.png _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

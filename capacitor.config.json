@@ -2,7 +2,7 @@
   "appId": "com.osteomed.grafik",
   "appName": "График Остеомед",
   "webDir": "www",
-  "backgroundColor": "#2340C8",
+  "backgroundColor": "#1696d8",
   "android": {
     "backgroundColor": "#FFFFFF"
   }

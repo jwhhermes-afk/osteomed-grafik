@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
-    paths: [ 'index.html', 'xlsx.full.min.js', 'capacitor.config.json', 'android-res/**', 'android-key/**', 'package.json', '.github/workflows/android.yml' ]
+    paths: [ 'index.html', 'xlsx.full.min.js', 'logo.png', 'capacitor.config.json', 'android-res/**', 'android-key/**', 'package.json', '.github/workflows/android.yml' ]
 
 permissions:
   contents: write
@@ -30,7 +30,7 @@ jobs:
       - name: Копируем программу в www
         run: |
           mkdir -p www
-          cp index.html xlsx.full.min.js www/
+          cp index.html xlsx.full.min.js logo.png www/
       - name: Создаём Android-проект
         run: npx cap add android && npx cap sync android
       - name: Иконка приложения
