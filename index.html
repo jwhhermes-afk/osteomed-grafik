@@ -160,7 +160,7 @@ const LS='osteomed-grafik-v2';
 
 function seed(){
   const E=[['Светлана Сергеевна','reserve',[],'n'],['Карина','normal',[],'less'],['Марина','fixed',[1,3,5],'n'],['Татьяна','normal',[],'n'],['Василина','normal',[],'n'],['Иван','normal',[],'n']];
-  return {y:nm.getFullYear(),m:nm.getMonth(),start:'08:00',end:'21:00',def:[1,2,2,2,2,2,2],need:{},maxRow:2,wk:4,
+  return {y:nm.getFullYear(),m:nm.getMonth(),start:'08:00',end:'21:00',def:[1,3,3,3,3,3,2],need:{},maxRow:2,wk:4,
     emps:E.map(([n,r,d,l])=>({id:uid(),name:n,role:r,days:d,load:l,min:'',max:'',off:{}})),sched:{},locks:{}};
 }
 let S=seed(),hist=[],db=null,saveT=null,dl=null;
@@ -374,14 +374,15 @@ function vSched(){
   const P=[];const N=dim();
   const md=[];for(let d=1;d<=N;d++)if(missOn(d))md.push(d);
   if(md.length)P.push(`Не хватает людей: <b>${md.map(d=>d+' '+MONG[S.m]).join(', ')}</b>. Нажмите на день и поставьте кого-нибудь вручную.`);
-  S.emps.filter(e=>e.role==='reserve'&&st[e.id].n).forEach(e=>P.push(`${esc(e.name)} выходит из резерва: <b>${st[e.id].n} дн.</b>`));
   S.emps.forEach(e=>{if(st[e.id].bad)P.push(`${esc(e.name)} стоит в день, когда просила выходной: <b>${st[e.id].bad}</b>`)});
   S.emps.forEach(e=>{if(e.min&&st[e.id].n<+e.min)P.push(`${esc(e.name)}: всего <b>${st[e.id].n}</b> смен, а нужно не меньше ${e.min}`)});
   S.emps.forEach(e=>{if(e.max&&st[e.id].n>+e.max)P.push(`${esc(e.name)}: <b>${st[e.id].n}</b> смен, больше нормы ${e.max}`)});
   const tb=twoBreaks();if(tb)P.push(`Недель, где кому-то не досталось 2 выходных подряд: <b>${tb}</b>`);
   const rb=rowBreaks();if(rb)P.push(`Кто-то работает больше ${S.maxRow} дней подряд: <b>${rb}</b> раз`);
   const askT=S.emps.reduce((a,e)=>a+st[e.id].ask,0),askO=S.emps.reduce((a,e)=>a+st[e.id].askOk,0);
+  const RS=S.emps.filter(e=>e.role==='reserve'&&st[e.id].n).map(e=>`${esc(e.name)} закрывает ${st[e.id].n} дн., где больше некому`);
   h+=P.length?`<div class="warn">${P.map(p=>`<p>${p}</p>`).join('')}</div>`:`<div class="ok">Все дни закрыты, правила соблюдены${askT?`, выходные «по возможности» учтены ${askO} из ${askT}`:''}.</div>`;
+  if(RS.length)h+=`<p class="hint" style="margin:-4px 0 8px">${RS.join('. ')}.</p>`;
   h+=`<div class="seg"><button data-a="gv" data-v="list" aria-pressed="${gv==='list'}">По дням</button><button data-a="gv" data-v="table" aria-pressed="${gv==='table'}">Таблица</button></div>`;
   if(gv==='list'){
     h+='<p class="hint" style="margin:0 0 8px">Нажмите на день, чтобы поменять, кто работает.</p><div class="dlist">';
@@ -540,7 +541,7 @@ async function doPdf(){
   $('calImg').src=c.toDataURL('image/png');
 }
 /* ---------- запуск ---------- */
-function load(d){if(d&&Array.isArray(d.emps)&&Array.isArray(d.def)){S=Object.assign(seed(),d);S.emps.forEach(e=>{e.load??='n';e.min??='';e.max??='';e.two??=false;e.days??=[];e.off??={}})}}
+function load(d){if(d&&Array.isArray(d.emps)&&Array.isArray(d.def)){S=Object.assign(seed(),d);if(S.def.join()==='1,2,2,2,2,2,2')S.def=[1,3,3,3,3,3,2];S.emps.forEach(e=>{e.load??='n';e.min??='';e.max??='';e.two??=false;e.days??=[];e.off??={}})}}
 function start(data){
   if(data&&data.emps)load(data);
   else{try{const l=localStorage.getItem(LS);if(l)load(JSON.parse(l))}catch(e){}}
