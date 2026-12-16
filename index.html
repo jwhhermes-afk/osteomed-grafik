@@ -631,8 +631,18 @@ function openNeed(d){
   dlg(dayName(d),'Сколько администраторов нужно? «0» — клиника не работает.',
     [0,1,2,3,4].map(x=>`<button data-v="${x}" aria-pressed="${x===n}">${x}</button>`).join('')+(S.need[K(d)]!=null?`<button data-v="def" style="grid-column:1/-1;font-size:17px">Как обычно (${S.def[dow(d)]})</button>`:'')+'<button data-v="x" style="grid-column:1/-1;font-size:17px">Закрыть</button>','n');
 }
+$('dlg').addEventListener('close',()=>{if(mode?.t==='file'&&!mode.done){mode.done=true;mode.res('no')}});
 $('dOpts').addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b||!mode)return;const v=b.dataset.v;
+  if(mode.t==='file'){
+    const m=mode;m.done=true;$('dlg').close();const C=window.Capacitor.Plugins;
+    (async()=>{try{
+      if(v==='save'){await C.Filesystem.writeFile({path:m.name,data:m.b64,directory:'DOCUMENTS',recursive:true});toast('Сохранено в папку «Документы»: '+m.name);m.res('saved')}
+      else if(v==='open'){const f=await C.Filesystem.writeFile({path:m.name,data:m.b64,directory:'CACHE'});await C.Share.share({title:m.name,files:[f.uri]});m.res('shared')}
+      else m.res('no')
+    }catch(e){m.res(/cancel/i.test(e?.message||'')?'no':'err')}})();
+    return;
+  }
   if(v==='x'){$('dlg').close();return}
   if(mode.t==='del'){if(v==='yes'){push();S.emps=S.emps.filter(e=>e.id!==mode.id);save();$('dlg').close();toast('Удалено. Можно отменить на вкладке «График».');go('admins')}return}
   if(mode.t==='day'){
@@ -713,14 +723,17 @@ async function saveFile(name,data){
   if(dl){try{await dl.save({filename:name,data});return 'ok'}catch(e){if(e?.code==='declined')return 'no';if(!['host_unavailable','unavailable','not_granted'].includes(e?.code))return 'err'}}
   const C=window.Capacitor?.Plugins;
   if(NATIVE&&C?.Filesystem&&C?.Share){
-    try{let b='';for(let i=0;i<data.length;i+=0x8000)b+=String.fromCharCode.apply(null,data.subarray(i,i+0x8000));
-      const f=await C.Filesystem.writeFile({path:name,data:btoa(b),directory:'CACHE'});
-      await C.Share.share({title:name,files:[f.uri]});return 'ok'}catch(e){return /cancel/i.test(e?.message||'')?'no':'err'}
+    let b='';for(let i=0;i<data.length;i+=0x8000)b+=String.fromCharCode.apply(null,data.subarray(i,i+0x8000));
+    b=btoa(b);
+    return new Promise(res=>{
+      mode={t:'file',name,b64:b,res,done:false};
+      dlg(name,'Что сделать с файлом?','<button class="pri" data-v="save">Сохранить в телефон (папка «Документы»)</button><button data-v="open">Открыть или отправить</button><button data-v="x">Отмена</button>');
+    });
   }
   if(!window.claude){const u=URL.createObjectURL(new Blob([data]));const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);return 'ok'}
   return 'err';
 }
-const said=(r,ok)=>toast(r==='ok'?ok:r==='no'?'Отменено':'Не удалось сохранить файл. Откройте программу в браузере.');
+const said=(r,ok)=>r==='saved'?0:r==='shared'?0:toast(r==='ok'?ok:r==='no'?'Отменено':'Не удалось сохранить файл. Откройте программу в браузере.');
 async function doXls(){
   if(!window.XLSX){toast('Excel сейчас недоступен, используйте «Копировать текстом»');return}
   said(await saveFile(`График администраторов ${MON[S.m]} ${S.y}.xlsx`,new Uint8Array(xlsx())),'Файл Excel готов');
