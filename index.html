@@ -135,6 +135,28 @@ dialog h3{font-size:20px}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
 .toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){.toast,.sw .tg::after{transition:none}}
+.arow.sel{outline:3px solid var(--main);outline-offset:-3px}
+@media(min-width:900px){
+ body{padding-bottom:0;font-size:16px}
+ .top{padding-left:max(28px,2vw)}
+ nav{top:78px;bottom:0;right:auto;width:230px;height:auto;grid-template-columns:1fr;grid-auto-rows:min-content;align-content:start;padding:16px 12px;gap:6px;border-top:0;border-right:1px solid var(--line)}
+ nav button{grid-template-columns:28px 1fr;justify-items:start;align-items:center;gap:0 12px;font-size:16px;min-height:54px;padding:0 14px;text-align:left}
+ main{max-width:none;margin:0 0 0 230px;padding:24px max(28px,2.5vw) 48px}
+ #status{margin-left:230px}
+ .toast{bottom:28px}
+ .split{display:grid;grid-template-columns:360px minmax(0,1fr);gap:32px;align-items:start}
+ .split>div:first-child{position:sticky;top:102px}
+ .twocol{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;align-items:start}
+ .month{max-width:420px}
+ .scroll{border-radius:16px}.g{width:100%;font-size:14px}.g thead th{min-width:0;padding:10px 0}.g td{height:58px;min-width:0}.g td span{width:min(28px,90%);height:26px}
+ .g th.n{min-width:150px;max-width:190px;font-size:16px}
+ .g tbody tr:hover td,.g tbody tr:hover th.n{background:var(--card)}
+ .g td:hover span{box-shadow:0 0 0 3px var(--main)}
+ .g thead th:hover{background:var(--card)}
+ .dlist{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+ .cal button{min-height:56px}
+ .load{max-width:640px}
+}
 </style>
 </head>
 <body>
@@ -365,8 +387,9 @@ function pdfFrom(canvas){
 }
 
 /* ---------- экраны ---------- */
-let V={tab:'sched',sub:null},gv='list',calMode=1,mode=null;
-const go=(tab,sub=null)=>{if(window.Capacitor?.isNativePlatform?.()&&sub&&!(V.sub&&sub.t==='admin'&&V.sub.t==='acal'))history.pushState({},'');V={tab,sub};render();scrollTo(0,0)};
+const mqW=matchMedia('(min-width:900px)'),WIDE=()=>mqW.matches;
+let V={tab:'sched',sub:null,sel:null},gv=WIDE()?'table':'list',calMode=1,mode=null;
+const go=(tab,sub=null)=>{if(window.Capacitor?.isNativePlatform?.()&&sub&&!(V.sub&&sub.t==='admin'&&V.sub.t==='acal'))history.pushState({},'');V={tab,sub,sel:V.sel};render();scrollTo(0,0)};
 const roleCol=e=>e.role==='reserve'?'var(--res)':e.role==='fixed'?'var(--fix)':'var(--work)';
 const chipCls=e=>e.role==='reserve'?'chip rs':e.role==='fixed'?'chip fx':'chip';
 const monthBar=()=>`<div class="month"><button data-a="prev" aria-label="Предыдущий месяц">‹</button><b>${MON[S.m]} ${S.y}</b><button data-a="next" aria-label="Следующий месяц">›</button></div>`;
@@ -391,7 +414,12 @@ function render(){
   document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('back').hidden=!s;$('logo').hidden=!!s;
   let h='';
-  if(s&&s.t==='admin'&&empById(s.id)){$('ttl').textContent=empById(s.id).name||'Администратор';h=vAdmin(empById(s.id))}
+  if(WIDE()){$('back').hidden=true;$('logo').hidden=false;V.sub=null;
+    if(t==='admins'){$('ttl').textContent='Администраторы';h=vAdminsWide()}
+    else if(t==='days'){$('ttl').textContent='Дни клиники';h=vDays()}
+    else{$('ttl').textContent='График';h=vSched()}
+  }
+  else if(s&&s.t==='admin'&&empById(s.id)){$('ttl').textContent=empById(s.id).name||'Администратор';h=vAdmin(empById(s.id))}
   else if(s&&s.t==='acal'&&empById(s.id)){$('ttl').textContent='Выходные: '+(empById(s.id).name||'');h=vACal(empById(s.id))}
   else if(t==='admins'){V.sub=null;$('back').hidden=true;$('ttl').textContent='Администраторы';h=vAdmins()}
   else if(t==='days'){$('ttl').textContent='Дни клиники';h=vDays()}
@@ -437,10 +465,10 @@ function vSched(){
     h+='</div>';
   }else{
     h+='<div class="scroll"><table class="g"><thead><tr><th class="n">Имя</th>';
-    for(let d=1;d<=N;d++){const w=dow(d);h+=`<th class="${w===0||w===6?'we':''}">${d}<br>${WD[w]}</th>`}
+    for(let d=1;d<=N;d++){const w=dow(d);h+=`<th class="${w===0||w===6?'we':''}" data-a="day" data-v="${d}" style="cursor:pointer">${d}<br>${WD[w]}</th>`}
     h+='<th>Дней</th></tr></thead><tbody>';
-    S.emps.forEach(e=>{h+=`<tr><th class="n">${esc(e.name)}</th>`;for(let d=1;d<=N;d++){const w=works(d,e.id);h+=`<td class="${e.role==='fixed'?'fx':e.role==='reserve'?'rs':''} ${e.off[K(d)]===1?'no':''}">${w?'<span></span>':''}</td>`}h+=`<td><b>${st[e.id].n}</b></td></tr>`});
-    h+='</tbody></table></div><p class="hint">Заштрихованы дни, когда человек просил выходной. Менять удобнее во вкладке «По дням».</p>';
+    S.emps.forEach(e=>{h+=`<tr><th class="n">${esc(e.name)}</th>`;for(let d=1;d<=N;d++){const w=works(d,e.id);h+=`<td data-a="day" data-v="${d}" style="cursor:pointer" class="${e.role==='fixed'?'fx':e.role==='reserve'?'rs':''} ${e.off[K(d)]===1?'no':''}">${w?'<span></span>':''}</td>`}h+=`<td><b>${st[e.id].n}</b></td></tr>`});
+    h+='</tbody></table></div><p class="hint">Заштрихованы дни, когда человек просил выходной. Нажмите на любой день, чтобы поменять, кто работает.</p>';
   }
   h+=`<h2>Сохранить или отправить</h2><div class="btns"><button class="pri" data-a="pdf">PDF для печати</button>${canSave()?'<button data-a="xls">Excel</button>':''}<button data-a="copy">Копировать текстом</button></div>`;
   if(hist.length)h+=`<div class="btns"><button data-a="undo">Отменить последнее действие</button></div>`;
@@ -455,6 +483,11 @@ function vAdmins(){
     '</div><div class="btns"><button class="pri" data-a="add">+ Добавить администратора</button></div>';
 }
 
+function vAdminsWide(){
+  if(!empById(V.sel))V.sel=S.emps[0]?.id||null;const e=empById(V.sel);
+  const list=S.emps.map(x=>{const o=offCount(x);return `<button class="arow ${x.id===V.sel?'sel':''}" data-a="open" data-v="${x.id}"><span class="ava" style="background:${roleCol(x)}">${esc((x.name||'?').trim()[0]||'?')}</span><span><b>${esc(x.name)||'Без имени'}</b><small>${esc(summary(x))}</small>${o?`<small>Выходных отмечено: ${o}</small>`:''}</span><i>›</i></button>`}).join('');
+  return `<div class="split"><div><div class="alist">${list}</div><div class="btns"><button class="pri" data-a="add">+ Добавить администратора</button></div></div><div>${e?vAdmin(e)+'<h2>Календарь выходных</h2>'+vACal(e,true):'<p class="hint">Добавьте первого администратора.</p>'}</div></div>`;
+}
 function vAdmin(e){
   const R=[['normal','Обычный график','Программа сама ставит в график по правилам ниже'],['fixed','Постоянные дни','Всегда работает в выбранные дни недели'],['reserve','Резерв','Ставится, только если день больше некем закрыть']];
   let h=`<label class="hint" for="in_name">Имя</label><input id="in_name" data-in="name" value="${esc(e.name)}" autocomplete="off">`;
@@ -477,28 +510,30 @@ function vAdmin(e){
   return h;
 }
 
-function vACal(e){
+function vACal(e,inl){
   let h=monthBar();
   h+=`<p class="hint" style="margin:0 0 6px">Сначала выберите, что отмечаете, потом нажимайте на дни.</p><div class="seg" style="margin-top:0">${[[1,'Нужен выходной'],[2,'По возможности'],[0,'Стереть']].map(([k,t])=>`<button data-a="cm" data-v="${k}" aria-pressed="${calMode===k}">${t}</button>`).join('')}</div>`;
   h+='<div class="cal">'+['пн','вт','ср','чт','пт','сб','вс'].map(x=>`<b>${x}</b>`).join('');
   for(let i=0;i<(dow(1)+6)%7;i++)h+='<span></span>';
   for(let d=1;d<=dim();d++){const v=e.off[K(d)];h+=`<button data-a="mark" data-v="${d}" class="${v?'n'+v:''}" aria-label="${d}: ${v===1?'нужен выходной':v===2?'по возможности':'без отметки'}">${d}</button>`}
   h+='</div><div class="leg"><span><i style="background:#5d6375"></i>нужен выходной (точно не поставим)</span><span><i style="border:2px dashed var(--acc)"></i>по возможности</span></div>';
-  h+='<div class="btns"><button class="pri" data-a="back">Готово</button></div>';
+  if(!inl)h+='<div class="btns"><button class="pri" data-a="back">Готово</button></div>';
   return h;
 }
 
 function vDays(){
-  let h=monthBar()+'<p class="hint" style="margin:0 0 8px">Цифра в дне — сколько администраторов нужно. Нажмите на день, чтобы изменить. Обведены дни, изменённые вручную.</p><div class="cal">'+['пн','вт','ср','чт','пт','сб','вс'].map(x=>`<b>${x}</b>`).join('');
+  let h=(WIDE()?'<div class="twocol"><div>':'')+monthBar()+'<p class="hint" style="margin:0 0 8px">Цифра в дне — сколько администраторов нужно. Нажмите на день, чтобы изменить. Обведены дни, изменённые вручную.</p><div class="cal">'+['пн','вт','ср','чт','пт','сб','вс'].map(x=>`<b>${x}</b>`).join('');
   for(let i=0;i<(dow(1)+6)%7;i++)h+='<span></span>';
   for(let d=1;d<=dim();d++){const n=needOn(d);h+=`<button data-a="need" data-v="${d}" class="${n===0?'k0':''} ${S.need[K(d)]!=null?'ov':''}" aria-label="${d}: нужно ${n}"><small>${d}</small><em>${n||'–'}</em></button>`}
   h+='</div><p class="hint">«–» — клиника не работает.</p>';
-  h+='<h2>Обычно по дням недели</h2><div class="box" style="margin-top:0">'+WDO.map(w=>`<div class="step"><span>${WDS[w][0].toUpperCase()+WDS[w].slice(1)}</span>${stepper('def'+w,S.def[w])}</div>`).join('')+'<p class="hint">Действует на все дни, кроме изменённых вручную.</p></div>';
+  if(WIDE())h+='</div><div>';
+  h+='<h2 style="margin-top:0">Обычно по дням недели</h2><div class="box" style="margin-top:0">'+WDO.map(w=>`<div class="step"><span>${WDS[w][0].toUpperCase()+WDS[w].slice(1)}</span>${stepper('def'+w,S.def[w])}</div>`).join('')+'<p class="hint">Действует на все дни, кроме изменённых вручную.</p></div>';
   h+=`<h2>Общие правила</h2><div class="box" style="margin-top:0">
     <p class="hint" style="margin-top:4px">Рабочая неделя начинается с:</p>
     <div class="wd">${WDO.map(w=>`<button data-a="wk" data-v="${w}" aria-pressed="${(S.wk??4)===w}">${WD[w]}</button>`).join('')}</div>
     <p class="hint" style="margin-top:14px">Часы работы клиники</p>
     <div style="display:flex;gap:8px;margin-top:6px"><input id="in_ts" data-in="ts" type="time" value="${esc(S.start)}"><input id="in_te" data-in="te" type="time" value="${esc(S.end)}"></div></div>`;
+  if(WIDE())h+='</div></div>';
   if(BUILD)h+=`<p class="hint" style="text-align:center;margin-top:24px">Версия программы от ${buildLabel()}${NATIVE?'. Обновляется сама при запуске, если есть интернет.':''}</p>`;
   if(canSave())h+=`<h2>Копия данных</h2><div class="box" style="margin-top:0"><p class="hint" style="margin:0">Все администраторы, правила и графики в одном файле. Пригодится, чтобы перенести данные на другой телефон или не потерять их.</p><div class="btns"><button data-a="backup">Сохранить копию</button><button data-a="restore">Загрузить копию</button></div></div>`;
   return h;
@@ -531,7 +566,7 @@ $('dOpts').addEventListener('click',ev=>{
 });
 
 /* ---------- нажатия ---------- */
-const cur=()=>V.sub?empById(V.sub.id):null;
+const cur=()=>WIDE()?empById(V.sel):(V.sub?empById(V.sub.id):null);
 $('view').addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,e=cur();
   switch(a){
@@ -546,8 +581,9 @@ $('view').addEventListener('click',async ev=>{
     case 'copy':doCopy();break;
     case 'backup':doBackup();break;
     case 'restore':$('restore').click();break;
-    case 'open':go('admins',{t:'admin',id:v});break;
-    case 'add':{push();const n={id:uid(),name:'Новый администратор',role:'normal',days:[],load:'n',min:'',max:'',two:false,rowOn:true,row:2,off:{}};S.emps.push(n);save();go('admins',{t:'admin',id:n.id});setTimeout(()=>{$('in_name')?.focus();$('in_name')?.select()},50);break}
+    case 'open':if(WIDE()){V.sel=v;render()}else go('admins',{t:'admin',id:v});break;
+    case 'cell':openDay(+v);break;
+    case 'add':{push();const n={id:uid(),name:'Новый администратор',role:'normal',days:[],load:'n',min:'',max:'',two:false,rowOn:true,row:2,off:{}};S.emps.push(n);save();if(WIDE()){V.sel=n.id;render()}else go('admins',{t:'admin',id:n.id});setTimeout(()=>{$('in_name')?.focus();$('in_name')?.select()},50);break}
     case 'acal':go('admins',{t:'acal',id:e.id});break;
     case 'back':go('admins',{t:'admin',id:e.id});break;
     case 'role':push();e.role=v;save();render();break;
@@ -635,6 +671,8 @@ async function checkUpdate(){
     setTimeout(()=>U.set({id:b.id}),1500);
   }catch(e){}
 }
+
+mqW.addEventListener?.('change',()=>{gv=WIDE()?'table':'list';render()});
 
 /* ---------- тема ---------- */
 const TH='osteomed-theme',SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',MOON='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
