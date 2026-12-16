@@ -168,6 +168,14 @@ dialog h3{font-size:20px}
 @keyframes hpr{0%,100%{outline-color:transparent}50%{outline-color:var(--main)}}
 @keyframes hpf{0%,100%{transform:translate(18px,14px) scale(1)}50%{transform:translate(0,0) scale(.9)}}
 .hdots{display:flex;gap:6px;justify-content:center;margin:6px 0}.hdots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.hdots i.on{background:var(--main)}
+.mcal{display:grid;grid-template-columns:repeat(7,minmax(92px,1fr));gap:3px;min-width:660px}
+.mh{text-align:center;font-weight:800;font-size:14px;padding:6px 0;background:#ffe600;color:#000;border:1px solid #000}
+.mc{border:1px solid #000;min-height:84px;cursor:pointer;background:var(--card,#fff);color:var(--ink,inherit)}
+.mc.e{border-color:transparent;cursor:default;background:none}
+.mc .md{background:#ffe600;color:#000;text-align:right;font-weight:800;font-size:13px;padding:2px 6px}
+.mc small{display:block;padding:2px 6px;font-size:13px;font-weight:600;margin:0}
+.mc small.x{color:#c00}.mc small.z{color:#777}
+.mc:not(.e):hover{box-shadow:0 0 0 3px var(--main)}
 </style>
 </head>
 <body>
@@ -540,8 +548,15 @@ function vSched(){
     if(md.length>6)h+=`<p>И ещё ${md.length-6} дн. — откройте их в списке ниже.</p>`;
     h+=`<p class="hint">Если таких дней много, попробуйте в «Администраторах»: разрешить кому-то 3 дня подряд, снять «2 выходных подряд» или «не больше смен», и нажмите «Составить заново».</p></div>`;
   }
-  h+=`<div class="seg"><button data-a="gv" data-v="list" aria-pressed="${gv==='list'}">По дням</button><button data-a="gv" data-v="table" aria-pressed="${gv==='table'}">Таблица</button></div>`;
-  if(gv==='list'){
+  h+=`<div class="seg"><button data-a="gv" data-v="list" aria-pressed="${gv==='list'}">По дням</button><button data-a="gv" data-v="table" aria-pressed="${gv==='table'}">Таблица</button><button data-a="gv" data-v="month" aria-pressed="${gv==='month'}">Весь месяц</button></div>`;
+  if(gv==='month'){
+    const f=(new Date(S.y,S.m,1).getDay()+6)%7;
+    h+='<div class="scroll"><div class="mcal">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<div class="mh">${x}</div>`).join('');
+    for(let i=0;i<f;i++)h+='<div class="mc e"></div>';
+    for(let d=1;d<=N;d++){const a=staff(d),m=missOn(d),cl=needOn(d)===0&&!a.length;
+      h+=`<div class="mc" data-a="day" data-v="${d}"><div class="md">${d}</div>${cl?'<small class="z">не работаем</small>':a.map(e=>`<small>${esc(nm2(e,d))}</small>`).join('')}${m?`<small class="x">не хватает ${m}</small>`:''}</div>`}
+    h+='</div></div><p class="hint">Нажмите на день, чтобы поменять, кто работает.</p>';
+  }else if(gv==='list'){
     h+='<p class="hint" style="margin:0 0 8px">Нажмите на день, чтобы поменять, кто работает.</p><div class="dlist">';
     for(let d=1;d<=N;d++){const a=staff(d),m=missOn(d),w=dow(d);
       h+=`<button class="dl ${w===0||w===6?'we':''}" data-a="day" data-v="${d}"><span class="dn">${d}<small>${WD[w]}</small></span><span class="who">${needOn(d)===0&&!a.length?'<span class="chip z">не работаем</span>':a.map(e=>`<span class="${chipCls(e)}">${esc(e.name)}${floorOf(d).includes(e.id)?' <b style="color:var(--acc)">2 эт.</b>':''}</span>`).join('')}${m?`<span class="chip x">не хватает ${m}</span>`:''}</span></button>`}
