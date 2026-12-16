@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>График администраторов</title>
 <meta name="claude:search" content="Простая программа, которая сама составляет график администраторов на месяц. Внизу три раздела: готовый график по дням, список администраторов с их правилами и календарём выходных, и дни клиники, где задаётся, сколько людей нужно. Можно поправить любой день, распечатать PDF-календарь или скачать Excel. Похоже на планировщик смен или ростер.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2340C8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -141,8 +143,9 @@ dialog h3{font-size:20px}
 <button id="undo" hidden disabled></button>
 <dialog id="dlg"><h3 id="dTitle"></h3><p class="hint" id="dSub"></p><div class="opts" id="dOpts"></div></dialog>
 <div class="toast" id="toast" role="status"></div>
+<input type="file" id="restore" accept=".json,application/json" hidden>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="xlsx.full.min.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -344,7 +347,7 @@ function pdfFrom(canvas){
 
 /* ---------- экраны ---------- */
 let V={tab:'sched',sub:null},gv='list',calMode=1,mode=null;
-const go=(tab,sub=null)=>{V={tab,sub};render();scrollTo(0,0)};
+const go=(tab,sub=null)=>{if(window.Capacitor?.isNativePlatform?.()&&sub&&!(V.sub&&sub.t==='admin'&&V.sub.t==='acal'))history.pushState({},'');V={tab,sub};render();scrollTo(0,0)};
 const roleCol=e=>e.role==='reserve'?'var(--res)':e.role==='fixed'?'var(--fix)':'var(--work)';
 const chipCls=e=>e.role==='reserve'?'chip rs':e.role==='fixed'?'chip fx':'chip';
 const monthBar=()=>`<div class="month"><button data-a="prev" aria-label="Предыдущий месяц">‹</button><b>${MON[S.m]} ${S.y}</b><button data-a="next" aria-label="Следующий месяц">›</button></div>`;
@@ -420,7 +423,7 @@ function vSched(){
     S.emps.forEach(e=>{h+=`<tr><th class="n">${esc(e.name)}</th>`;for(let d=1;d<=N;d++){const w=works(d,e.id);h+=`<td class="${e.role==='fixed'?'fx':e.role==='reserve'?'rs':''} ${e.off[K(d)]===1?'no':''}">${w?'<span></span>':''}</td>`}h+=`<td><b>${st[e.id].n}</b></td></tr>`});
     h+='</tbody></table></div><p class="hint">Заштрихованы дни, когда человек просил выходной. Менять удобнее во вкладке «По дням».</p>';
   }
-  h+=`<h2>Сохранить или отправить</h2><div class="btns"><button class="pri" data-a="pdf">PDF для печати</button>${dl?'<button data-a="xls">Excel</button>':''}<button data-a="copy">Копировать текстом</button></div>`;
+  h+=`<h2>Сохранить или отправить</h2><div class="btns"><button class="pri" data-a="pdf">PDF для печати</button>${canSave()?'<button data-a="xls">Excel</button>':''}<button data-a="copy">Копировать текстом</button></div>`;
   if(hist.length)h+=`<div class="btns"><button data-a="undo">Отменить последнее действие</button></div>`;
   const mx=Math.max(1,...S.emps.map(e=>st[e.id].n));
   h+='<h2>Сколько дней у каждого</h2><div class="load">'+S.emps.map(e=>`<div><span>${esc(e.name)}</span><span class="t"><i style="width:${st[e.id].n/mx*100}%;background:${e.role==='normal'?'var(--main)':roleCol(e)}"></i></span><span>${st[e.id].n} дн.</span></div>`).join('')+'</div>';
@@ -477,6 +480,7 @@ function vDays(){
     <div class="wd">${WDO.map(w=>`<button data-a="wk" data-v="${w}" aria-pressed="${(S.wk??4)===w}">${WD[w]}</button>`).join('')}</div>
     <p class="hint" style="margin-top:14px">Часы работы клиники</p>
     <div style="display:flex;gap:8px;margin-top:6px"><input id="in_ts" data-in="ts" type="time" value="${esc(S.start)}"><input id="in_te" data-in="te" type="time" value="${esc(S.end)}"></div></div>`;
+  if(canSave())h+=`<h2>Копия данных</h2><div class="box" style="margin-top:0"><p class="hint" style="margin:0">Все администраторы, правила и графики в одном файле. Пригодится, чтобы перенести данные на другой телефон или не потерять их.</p><div class="btns"><button data-a="backup">Сохранить копию</button><button data-a="restore">Загрузить копию</button></div></div>`;
   return h;
 }
 
@@ -520,6 +524,8 @@ $('view').addEventListener('click',async ev=>{
     case 'pdf':doPdf();break;
     case 'xls':doXls();break;
     case 'copy':doCopy();break;
+    case 'backup':doBackup();break;
+    case 'restore':$('restore').click();break;
     case 'open':go('admins',{t:'admin',id:v});break;
     case 'add':{push();const n={id:uid(),name:'Новый администратор',role:'normal',days:[],load:'n',min:'',max:'',two:false,rowOn:true,row:2,off:{}};S.emps.push(n);save();go('admins',{t:'admin',id:n.id});setTimeout(()=>{$('in_name')?.focus();$('in_name')?.select()},50);break}
     case 'acal':go('admins',{t:'acal',id:e.id});break;
@@ -551,29 +557,52 @@ $('view').addEventListener('change',ev=>{
   save();render();
 });
 document.querySelector('nav').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)go(b.dataset.tab)});
-$('back').onclick=()=>{if(V.sub?.t==='acal')go('admins',{t:'admin',id:V.sub.id});else go('admins')};
+addEventListener('popstate',()=>{if(!NATIVE)return;if($('dlg').open)$('dlg').close();V=V.sub?.t==='acal'?{tab:'admins',sub:{t:'admin',id:V.sub.id}}:{tab:V.tab,sub:null};render()});
+$('back').onclick=()=>{if(NATIVE){history.back();return}if(V.sub?.t==='acal')go('admins',{t:'admin',id:V.sub.id});else go('admins')};
 
 /* ---------- выгрузка ---------- */
 async function doCopy(){try{await navigator.clipboard.writeText(asText());toast('Скопировано, можно вставить в WhatsApp или Telegram')}catch(e){toast('Не удалось скопировать')}}
+const NATIVE=!!window.Capacitor?.isNativePlatform?.();
+const canSave=()=>!!dl||!window.claude;
+async function saveFile(name,data){
+  if(dl){try{await dl.save({filename:name,data});return 'ok'}catch(e){if(e?.code==='declined')return 'no';if(!['host_unavailable','unavailable','not_granted'].includes(e?.code))return 'err'}}
+  const C=window.Capacitor?.Plugins;
+  if(NATIVE&&C?.Filesystem&&C?.Share){
+    try{let b='';for(let i=0;i<data.length;i+=0x8000)b+=String.fromCharCode.apply(null,data.subarray(i,i+0x8000));
+      const f=await C.Filesystem.writeFile({path:name,data:btoa(b),directory:'CACHE'});
+      await C.Share.share({title:name,files:[f.uri]});return 'ok'}catch(e){return /cancel/i.test(e?.message||'')?'no':'err'}
+  }
+  if(!window.claude){const u=URL.createObjectURL(new Blob([data]));const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);return 'ok'}
+  return 'err';
+}
+const said=(r,ok)=>toast(r==='ok'?ok:r==='no'?'Отменено':'Не удалось сохранить файл. Откройте программу в браузере.');
 async function doXls(){
-  if(!window.XLSX||!dl){toast('Скачивание здесь недоступно, используйте «Копировать текстом»');return}
-  try{await dl.save({filename:`График администраторов ${MON[S.m]} ${S.y}.xlsx`,data:new Uint8Array(xlsx())});toast('Файл сохранён')}
-  catch(e){toast(e?.code==='declined'?'Скачивание отменено':e?.code==='host_unavailable'?'В этом приложении файл не сохранить. Откройте страницу в браузере.':'Не удалось сохранить файл')}
+  if(!window.XLSX){toast('Excel сейчас недоступен, используйте «Копировать текстом»');return}
+  said(await saveFile(`График администраторов ${MON[S.m]} ${S.y}.xlsx`,new Uint8Array(xlsx())),'Файл Excel готов');
 }
 async function doPdf(){
   const c=await calCanvas();
-  if(dl){try{await dl.save({filename:`График администраторов ${MON[S.m]} ${S.y}.pdf`,data:pdfFrom(c)});toast('PDF сохранён');return}catch(e){if(e?.code==='declined'){toast('Сохранение отменено');return}}}
+  const r=await saveFile(`График администраторов ${MON[S.m]} ${S.y}.pdf`,pdfFrom(c));
+  if(r!=='err'){said(r,'PDF готов');return}
   mode={t:'img'};
   dlg('Календарь на '+MON[S.m].toLowerCase(),'Сохранить PDF здесь не получилось. Нажмите на картинку и подержите, чтобы сохранить её.','<img id="calImg" alt="Календарь" style="width:100%;border:1px solid var(--line);border-radius:8px"><button data-v="x">Закрыть</button>');
   $('calImg').src=c.toDataURL('image/png');
 }
+async function doBackup(){
+  const d=new Date();said(await saveFile(`График копия ${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()}.json`,new TextEncoder().encode(JSON.stringify(S))),'Копия сохранена');
+}
+$('restore').addEventListener('change',async ev=>{
+  const f=ev.target.files?.[0];ev.target.value='';if(!f)return;
+  try{const v=JSON.parse(await f.text());if(!Array.isArray(v.emps)||!Array.isArray(v.def))throw 0;push();load(v);save();render();toast('Данные загружены из копии')}
+  catch(e){toast('Это не копия графика')}
+});
 /* ---------- запуск ---------- */
 function load(d){if(d&&Array.isArray(d.emps)&&Array.isArray(d.def)){S=Object.assign(seed(),d);if(S.def.join()==='1,2,2,2,2,2,2')S.def=[1,3,3,3,3,3,2];S.emps.forEach(e=>{e.load??='n';e.min??='';e.max??='';e.two??=false;e.rowOn??=(e.role!=='reserve');e.row??=(S.maxRow||2);e.days??=[];e.off??={}})}}
 function start(data){
   if(data&&data.emps)load(data);
   else{try{const l=localStorage.getItem(LS);if(l)load(JSON.parse(l))}catch(e){}}
   render();
-  status('Данные хранятся на этом устройстве');
+  status(window.claude?'Данные хранятся на этом устройстве':'Данные хранятся на этом телефоне. Копию можно сохранить в «Дни клиники».');
   window.claude?.use?.('downloads').then(d=>{if(d){dl=d;render()}}).catch(()=>{});
   window.claude?.use?.('db').then(async d=>{
     if(!d)return;

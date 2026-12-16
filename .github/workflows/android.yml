@@ -1,0 +1,60 @@
+name: Сборка APK для Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths: [ 'index.html', 'xlsx.full.min.js', 'capacitor.config.json', 'android-res/**', 'android-key/**', 'package.json', '.github/workflows/android.yml' ]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-release
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Установка Capacitor
+        run: npm install
+      - name: Копируем программу в www
+        run: |
+          mkdir -p www
+          cp index.html xlsx.full.min.js www/
+      - name: Создаём Android-проект
+        run: npx cap add android && npx cap sync android
+      - name: Иконка приложения
+        run: cp -r android-res/* android/app/src/main/res/
+      - name: Постоянная подпись и номер версии (чтобы приложение обновлялось поверх)
+        run: |
+          cp android-key/grafik.keystore android/app/grafik.keystore
+          G=android/app/build.gradle
+          sed -i "0,/android {/s||android {\n    signingConfigs {\n        debug {\n            storeFile file('grafik.keystore')\n            storePassword 'osteomed'\n            keyAlias 'grafik'\n            keyPassword 'osteomed'\n        }\n    }|" "$G"
+          sed -i "s|versionCode [0-9]*|versionCode ${{ github.run_number }}|" "$G"
+          sed -i 's|versionName ".*"|versionName "1.${{ github.run_number }}"|' "$G"
+          grep -n "versionCode\|storeFile" "$G"
+      - name: Собираем APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grafik-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Публикуем APK в релизах (скачивать прямо с телефона)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk grafik-osteomed.apk
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest grafik-osteomed.apk --title "График администраторов (APK)" --notes "Последняя сборка для Android. Скачайте grafik-osteomed.apk и установите." --target "$GITHUB_SHA"

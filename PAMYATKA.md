@@ -64,11 +64,23 @@ https://claude.ai/artifact/Qv6zT6TbT8WXJpcTknwJ4M (slug `c1ac4cff-a959-4b23-a4e4
   Сохранение файлов через возможность `downloads`. Если сохранить нельзя — показывается картинка календаря.
 - Возможности артефакта: `db`, `downloads`.
 
+## Где работает программа
+
+Один и тот же `index.html` работает в трёх местах:
+1. **Артефакт Claude** (ссылка выше). Данные — в db артефакта (общие для всех, кому открыт доступ), файлы — через `downloads`.
+2. **Сайт GitHub Pages**: https://jwhhermes-afk.github.io/osteomed-grafik/ — собирает `.github/workflows/pages.yml`. Данные — в localStorage этого браузера, файлы — обычное скачивание.
+3. **APK для Android** — собирает `.github/workflows/android.yml` (Capacitor 6 + плагины Filesystem и Share), кладёт в релиз `apk-latest`:
+   https://github.com/jwhhermes-afk/osteomed-grafik/releases/download/apk-latest/grafik-osteomed.apk
+   Подпись — `android-key/grafik.keystore` (пароль `osteomed`, алиас `grafik`), не менять, иначе приложение не обновится поверх. Данные — в памяти приложения, файлы — через «Поделиться». Кнопка «назад» телефона работает через history.pushState только в APK (`NATIVE`).
+- На сайте и в APK данные хранятся только на одном устройстве. Перенос — «Дни клиники» → «Копия данных» (файл .json).
+- `xlsx.full.min.js` (SheetJS 0.18.5) лежит рядом, а не на CDN: так работает без интернета в APK. В артефакт его тоже нужно выкладывать (publish_files со всеми файлами).
+- Иконки: `android-res/` (Android), `icon-192.png`, `icon-512.png` (сайт, manifest.json).
+
 ## Как выкладывать изменения
 
 1. Править `index.html` (здесь и в `/mnt/project-files/grafik/`).
 2. Проверить: `google-chrome --headless=new --dump-dom` с тестовым скриптом, который жмёт «Составить график».
-3. Обновить артефакт (publish_files со slug выше), закоммитить сюда.
+3. Закоммитить в main: сайт и APK соберутся сами. Обновить артефакт (publish_files со slug выше: index.html, xlsx.full.min.js, manifest.json, icon-*.png).
 4. Не менять формат `S` без конвертации старых данных в `load()` — у владельца уже сохранены данные.
 
 ## Открытые вопросы
