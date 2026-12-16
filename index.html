@@ -227,18 +227,19 @@ function prevPair(e,wk){
   return false;
 }
 const f2el=e=>e.role!=='reserve'&&e.f2!==false;
-const floorOf=d=>S.f2?.on?(S.fl[K(d)]||[]).filter(id=>works(d,id)):[];
+const floorOf=d=>S.f2?.on&&(S.sched[K(d)]||[]).length>1?(S.fl[K(d)]||[]).filter(id=>works(d,id)):[];
 const nm2=(e,d)=>floorOf(d).includes(e.id)?e.name+' 2':e.name;
 const f2n=e=>{let n=0;for(let d=1;d<=dim();d++)if(floorOf(d).includes(e.id))n++;return n};
 function assignFloor(){
   if(!S.f2?.on)return;
-  const N=dim(),per=Math.max(1,S.f2.per||1),E=S.emps.filter(f2el);if(!E.length)return;
+  const N=dim(),per=1,E=S.emps.filter(f2el);if(!E.length)return;
   const wk={};E.forEach(e=>{wk[e.id]=0;for(let d=1;d<=N;d++)if(works(d,e.id))wk[e.id]++});
   let best=null;
   for(let t=0;t<200;t++){
     const c={};E.forEach(e=>c[e.id]=0);const res={};let prev=[],pen=0;
     for(let d=1;d<=N;d++){
       const k=K(d),cand=E.filter(e=>works(d,e.id));
+      if(cand.length<2){res[k]=[];prev=[];continue}
       if(S.flk[k]){const man=(S.fl[k]||[]).filter(id=>cand.some(e=>e.id===id));res[k]=man;man.forEach(id=>c[id]++);prev=man;continue}
       const sc=cand.map(e=>({e,s:(c[e.id]+1)/Math.max(1,wk[e.id])*10+(prev.includes(e.id)?4:0)+Math.random()*3})).sort((a,b)=>a.s-b.s);
       const pick=sc.slice(0,Math.min(per,sc.length)).map(x=>x.e.id);
@@ -609,8 +610,8 @@ function vDays(){
   h+=`<h2>Дополнительно</h2><div class="box" style="margin-top:0">
     <button class="sw" data-a="keepLocks" aria-pressed="${!!S.keepLocks}"><span class="tg"></span><span>Не стирать ручные правки при «Составить заново»<br><small class="hint">Что вы поставили или убрали вручную, останется на месте</small></span></button>
     <button class="sw" data-a="carry" aria-pressed="${!!S.carry}"><span class="tg"></span><span>Учитывать прошлый месяц<br><small class="hint">«Не больше N дней подряд» и «2 выходных подряд» работают через стык месяцев, если прошлый месяц составлен здесь</small></span></button>
-    <button class="sw" data-a="f2" aria-pressed="${!!S.f2.on}"><span class="tg"></span><span>Второй этаж<br><small class="hint">Каждый день программа случайно, но поровну назначает, кто на 2 этаже. Можно поменять вручную в дне</small></span></button>
-    ${S.f2.on?`<div class="step"><span>Сколько человек на 2 этаже</span>${stepper('f2per',S.f2.per||1)}</div>`:''}</div>`;
+    <button class="sw" data-a="f2" aria-pressed="${!!S.f2.on}"><span class="tg"></span><span>Второй этаж<br><small class="hint">Каждый день один человек на 2 этаже, случайно, но поровну. Если работает один человек, 2 этаж пустой. Можно поменять вручную в дне</small></span></button>
+</div>`;
   if(WIDE())h+='</div></div>';
   if(BUILD)h+=`<p class="hint" style="text-align:center;margin-top:24px">Версия программы от ${buildLabel()}${NATIVE?'. Обновляется сама при запуске, если есть интернет.':''}</p>`;
   if(canSave())h+=`<h2>Копия данных</h2><div class="box" style="margin-top:0"><p class="hint" style="margin:0">Все администраторы, правила и графики в одном файле. Пригодится, чтобы перенести данные на другой телефон или не потерять их.</p><div class="btns"><button data-a="backup">Сохранить копию</button><button data-a="restore">Загрузить копию</button></div></div>`;
@@ -623,7 +624,7 @@ function openDay(d){
   mode={t:'day',d};const k=K(d),n=needOn(d),a=staff(d);
   dlg(dayName(d),`Нужно ${n}, стоит ${a.length}. Нажмите на имя, чтобы поставить или убрать.`,
     S.emps.map(e=>{const w=works(d,e.id),y=w?'':why(e,d);return `<button class="pick" data-v="t:${e.id}" aria-pressed="${w}"><span class="bx">${w?'✓':''}</span><span>${esc(e.name)}${y?`<br><small style="margin:0;color:var(--acc)">${esc(y)}</small>`:e.role==='reserve'&&!w?'<br><small style="margin:0">резерв</small>':''}</span></button>`}).join('')+
-    `${S.f2?.on&&a.some(f2el)?`<p class="hint" style="grid-column:1/-1;margin:8px 0 0">Кто на 2 этаже:</p>`+a.filter(f2el).map(e=>`<button class="pick" data-v="f:${e.id}" aria-pressed="${floorOf(d).includes(e.id)}"><span class="bx">${floorOf(d).includes(e.id)?'✓':''}</span><span>${esc(e.name)}</span></button>`).join(''):''}<div class="step"><span>Сколько нужно</span><span class="stp"><button data-v="n:-1" aria-label="Меньше">−</button><output>${n||'не раб.'}</output><button data-v="n:1" aria-label="Больше">+</button></span></div><button class="pri" data-v="x">Готово</button>`);
+    `${S.f2?.on&&a.length>1&&a.some(f2el)?`<p class="hint" style="grid-column:1/-1;margin:8px 0 0">Кто на 2 этаже:</p>`+a.filter(f2el).map(e=>`<button class="pick" data-v="f:${e.id}" aria-pressed="${floorOf(d).includes(e.id)}"><span class="bx">${floorOf(d).includes(e.id)?'✓':''}</span><span>${esc(e.name)}</span></button>`).join(''):''}<div class="step"><span>Сколько нужно</span><span class="stp"><button data-v="n:-1" aria-label="Меньше">−</button><output>${n||'не раб.'}</output><button data-v="n:1" aria-label="Больше">+</button></span></div><button class="pri" data-v="x">Готово</button>`);
 }
 function openNeed(d){
   mode={t:'need',d};const n=needOn(d);
