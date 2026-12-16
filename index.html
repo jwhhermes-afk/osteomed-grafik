@@ -4,163 +4,141 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>График администраторов</title>
-<meta name="claude:search" content="Программа, которая сама составляет график администраторов на месяц. На каждый день задаётся, сколько человек нужно (или что день нерабочий), для каждого можно включить правило двух выходных подряд в неделю, отмечаются просьбы о выходных, постоянные дни и резервный сотрудник, а потом одной кнопкой получается ровно распределённая таблица, которую можно поправить вручную и скачать в Excel или PDF-календарь для печати. Похоже на планировщик смен или ростер.">
+<meta name="claude:search" content="Простая программа, которая сама составляет график администраторов на месяц. Внизу три раздела: готовый график по дням, список администраторов с их правилами и календарём выходных, и дни клиники, где задаётся, сколько людей нужно. Можно поправить любой день, распечатать PDF-календарь или скачать Excel. Похоже на планировщик смен или ростер.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#0f1220);--ink:light-dark(#141824,#eef0f7);--mut:light-dark(#5d6375,#a3a9bd);
 --line:light-dark(#e3e6ee,#262b40);--card:light-dark(#f3f5fa,#171b2c);
---main:light-dark(#2340c8,#2a3a8f);--acc:#ff5a3c;--work:#ffcf5a;--fix:#7f8cff;--res:#ff8f6b}
+--main:light-dark(#2340c8,#3550d8);--acc:#ff5a3c;--work:#ffcf5a;--fix:#9aa4ff;--res:#ff9f80}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Manrope,Inter,sans-serif;line-height:1.05;margin:0}
-h1{font-size:clamp(30px,6vw,46px);font-weight:800}
-h2{font-size:clamp(22px,4vw,30px);font-weight:800;margin-bottom:10px}
-h3{font-size:18px;margin:22px 0 8px}
-.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
-header{background:var(--main);color:#fff}
-header p{margin:8px 0 0;opacity:.85}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
-button,select,input{font:inherit;font-size:16px;color:inherit}
-button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
-button:focus-visible,select:focus-visible,input:focus-visible,td.c:focus-visible,th.nd:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-header button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff}
-header button:disabled{opacity:.45}
-header button.go{background:var(--acc);border-color:var(--acc);font-size:17px;padding:0 22px}
-.month{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border-radius:14px;padding:4px}
-.month b{min-width:9.5em;text-align:center;font-family:Manrope,sans-serif;font-size:18px}
-.month button{width:44px;padding:0;border:0;background:transparent;font-size:22px}
-input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;width:100%}
-.hint{font-size:14px;color:var(--mut);margin:0}
-.sum{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 12px;color:var(--mut)}
-.sum b{color:var(--ink);font-size:20px;font-family:Manrope,sans-serif}
-.sum .bad b{color:var(--acc)}
-.tabs{display:flex;gap:6px;margin:0 0 10px}
-.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+h1,h2,h3{font-family:Manrope,Inter,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(24px,5vw,34px);font-weight:800}
+h2{font-size:22px;font-weight:800;margin:26px 0 10px}
+.top{background:var(--main);color:#fff;padding:16px max(5vw,16px) 18px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:3}
+.top button{background:rgba(255,255,255,.16);border-color:transparent;color:#fff;width:44px;padding:0;font-size:24px}
+main{max-width:880px;margin:0 auto;padding:16px max(4vw,16px) 24px}
+button,select,input{font:inherit;color:inherit}
+button{min-height:48px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;font-size:17px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.big{width:100%;min-height:60px;font-size:19px;background:var(--acc);border-color:var(--acc);color:#fff;border-radius:16px}
+button.pri{background:var(--main);border-color:var(--main);color:#fff}
+button.wide{width:100%}
+button[aria-pressed=true]{background:var(--main);color:#fff;border-color:var(--main)}
+input{min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px;width:100%;font-size:17px}
+.hint{font-size:15px;color:var(--mut);margin:6px 0 0}
+.month{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border-radius:16px;padding:6px;margin-bottom:14px}
+.month b{font-family:Manrope,sans-serif;font-size:20px;text-align:center}
+.month button{width:48px;padding:0;font-size:24px;background:var(--bg)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btns button{flex:1 1 140px}
+.steps{background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:14px}
+.steps ol{margin:6px 0 0;padding-left:22px}.steps li{margin:4px 0}
+.warn{background:light-dark(#fff1ec,#2a1712);border-radius:14px;padding:10px 14px;margin:12px 0;color:var(--ink)}
+.warn p{margin:3px 0}.warn b{color:var(--acc)}
+.ok{background:light-dark(#eef7ee,#13251a);border-radius:14px;padding:10px 14px;margin:12px 0}
+.seg{display:flex;gap:6px;margin:14px 0 10px}
+.seg button{flex:1}
+.dlist{display:grid;gap:8px}
+.dl{display:grid;grid-template-columns:58px minmax(0,1fr);gap:12px;align-items:center;text-align:left;padding:10px 12px;min-height:64px;background:var(--bg);border:1px solid var(--line);border-radius:14px;font-weight:400}
+.dl .dn{display:grid;place-items:center;line-height:1.05;font-family:Manrope,sans-serif;font-weight:800;font-size:22px}
+.dl .dn small{font-family:Inter,sans-serif;font-weight:600;font-size:13px;color:var(--mut)}
+.dl.we .dn small{color:var(--acc)}
+.dl .who{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--work);color:#141824;font-size:15px;font-weight:600}
+.chip.fx{background:var(--fix)}.chip.rs{background:var(--res)}
+.chip.x{background:transparent;color:var(--acc);border:1.5px solid var(--acc)}
+.chip.z{background:var(--card);color:var(--mut)}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:14px}
 table.g{border-collapse:separate;border-spacing:0;font-size:14px}
 .g th,.g td{border-bottom:1px solid var(--line);text-align:center;padding:0}
-.g thead th{font-weight:600;padding:6px 0 2px;min-width:38px;line-height:1.2;color:var(--mut)}
+.g thead th{font-weight:600;padding:6px 0;min-width:36px;line-height:1.2;color:var(--mut)}
 .g thead th.we{color:var(--acc)}
-.g th.nd{cursor:pointer;padding:2px 0 6px}
-.g th.nd span{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--card);color:var(--ink);font-weight:800}
-.g th.n{position:sticky;left:0;background:var(--bg);text-align:left;padding:0 10px;min-width:104px;max-width:140px;z-index:1;color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--line)}
-.g th.n small{display:block;font-weight:400;color:var(--mut);font-size:13px;line-height:1.1}
-.g td.c{height:46px;cursor:pointer;position:relative}
-.g td.c span{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;font-weight:700;color:#141824}
-.g td.c.w span{background:var(--work)}
-.g td.c.w.fx span{background:var(--fix)}
-.g td.c.w.rs span{background:var(--res)}
-.g td.c.no{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--line) 5px 6px)}
-.g td.c.ask span{outline:2px dashed var(--acc);outline-offset:-2px}
-.g td.c.lk::after{content:"";position:absolute;top:5px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--acc)}
-.g tr.miss td,.g tr.miss th{font-weight:800;color:var(--acc);height:32px}
-.g td.tot{padding:0 10px;white-space:nowrap;font-weight:600}
-.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:10px;color:var(--mut);font-size:14px}
-.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
-.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
-.day{background:var(--card);border-radius:14px;padding:10px 12px}
-.day h3{font-size:16px;margin:0 0 4px}
-.day p{margin:0;font-size:15px}
-.day .x{color:var(--acc);font-weight:600}
-.load{display:grid;gap:8px;margin-top:8px}
-.load div{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.g th.n{position:sticky;left:0;background:var(--bg);text-align:left;padding:0 10px;min-width:96px;max-width:130px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--line)}
+.g td{height:40px}
+.g td span{display:inline-block;width:26px;height:26px;border-radius:7px;background:var(--work);vertical-align:middle}
+.g td.fx span{background:var(--fix)}.g td.rs span{background:var(--res)}
+.g td.no{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--line) 5px 6px)}
+.load{display:grid;gap:8px}
+.load div{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
 .load .t{height:14px;background:var(--card);border-radius:7px;overflow:hidden}
 .load .t i{display:block;height:100%;background:var(--main)}
-section.set{background:var(--card)}
+.alist{display:grid;gap:10px}
+.arow{display:grid;grid-template-columns:48px minmax(0,1fr) 20px;gap:12px;align-items:center;text-align:left;padding:12px;min-height:72px;background:var(--card);border:0;border-radius:16px;font-weight:400}
+.ava{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-family:Manrope,sans-serif;font-weight:800;font-size:20px;background:var(--work);color:#141824}
+.arow b{display:block;font-size:18px}
+.arow small{display:block;color:var(--mut);font-size:14px;line-height:1.3}
+.arow i{font-style:normal;color:var(--mut);font-size:22px}
+.box{background:var(--card);border-radius:16px;padding:14px;margin-top:12px}
+.box h3{font-size:17px;margin-bottom:8px}
+.opt{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;text-align:left;width:100%;padding:12px;margin-top:8px;min-height:60px;background:var(--bg);font-weight:400;border-radius:14px}
+.opt .r{width:24px;height:24px;border-radius:50%;border:2px solid var(--mut);margin-top:2px}
+.opt[aria-pressed=true]{background:var(--bg);color:var(--ink);border:2px solid var(--main)}
+.opt[aria-pressed=true] .r{border:7px solid var(--main)}
+.opt b{display:block}.opt small{color:var(--mut);font-size:14px}
+.wd{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.wd button{min-height:44px;flex:1 1 44px;padding:0 6px;font-size:15px;background:var(--bg)}
+.wd button[aria-pressed=true]{background:var(--main)}
+.step{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-top:12px}
+.step>span:first-child{flex:1 1 10em}
+.stp{display:flex;align-items:center;gap:6px}
+.stp button{width:48px;padding:0;font-size:22px;background:var(--bg)}
+.stp output{min-width:3.2em;text-align:center;font-weight:700;font-size:18px}
+.sw{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border:0;padding:8px 0;font-weight:400}
+.sw .tg{flex:none;width:52px;height:30px;border-radius:15px;background:var(--line);position:relative}
+.sw .tg::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-pressed=true]{background:transparent;color:var(--ink)}
+.sw[aria-pressed=true] .tg{background:var(--main)}
+.sw[aria-pressed=true] .tg::after{left:25px}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .cal b{font-size:13px;text-align:center;color:var(--mut);font-weight:600}
-.cal button{min-height:40px;padding:0;border-radius:8px;font-size:14px;font-weight:400;background:var(--card)}
+.cal button{min-height:48px;padding:0;border-radius:10px;font-size:16px;font-weight:600;background:var(--bg);display:grid;place-items:center;line-height:1.05}
+.cal button small{font-size:12px;font-weight:400;color:var(--mut)}
 .cal button.n1{background:#5d6375;color:#fff;border-color:#5d6375}
-.cal button.n2{background:transparent;border:2px dashed var(--acc)}
-.need button{min-height:52px;display:grid;place-items:center;line-height:1.1;background:var(--bg)}
-.need button small{font-size:12px;color:var(--mut)}
-.need button b{font-size:18px;font-family:Manrope,sans-serif;color:var(--ink)}
-.need button.k1 b{color:var(--mut)}.need button.k0{background:var(--card)}.need button.k0 b{color:var(--mut);font-size:13px}
-.chk{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink);min-height:44px;cursor:pointer}
-.chk input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--main)}.need button.k3 b{color:var(--acc)}
-.need button.ov{border:2px solid var(--main)}
-.emps{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-.emp{background:var(--bg);border-radius:16px;padding:14px;display:grid;gap:10px}
-.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-label{font-size:13px;color:var(--mut);display:grid;gap:4px}
-.wd{display:flex;flex-wrap:wrap;gap:4px}
-.wd button{min-height:40px;padding:0 10px;font-size:14px;background:var(--bg)}
-.wd button[aria-pressed=true]{background:var(--main);color:#fff;border-color:var(--main)}
-.emp .wd button{background:var(--card)}
-.emp .wd button[aria-pressed=true]{background:var(--fix);color:#141824;border-color:var(--fix)}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:28px}
+.cal button.n2{border:2px dashed var(--acc)}
+.cal button.k0{background:var(--card);color:var(--mut)}
+.cal button.ov{border:2px solid var(--main)}
+.cal button em{font-style:normal;font-size:19px;font-family:Manrope,sans-serif;font-weight:800}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:10px}
+.leg i{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:6px}
+.danger{color:var(--acc);background:transparent;border-color:var(--acc);margin-top:28px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:4}
+nav button{background:transparent;border:0;display:grid;justify-items:center;gap:2px;min-height:62px;font-size:13px;color:var(--mut);padding:4px 2px;border-radius:12px}
+nav button svg{width:26px;height:26px}
+nav button[aria-current=page]{color:var(--main);background:var(--card)}
 .status{font-size:13px;color:var(--mut);margin-top:24px}
-dialog{border:0;border-radius:18px;padding:16px;background:var(--bg);color:var(--ink);width:min(360px,92vw)}
+dialog{border:0;border-radius:20px;padding:18px;background:var(--bg);color:var(--ink);width:min(420px,94vw);max-height:90vh}
 dialog:has(#calImg){width:min(900px,96vw)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
-dialog .opts{display:grid;gap:8px;margin-top:12px}
-dialog .opts.n{grid-template-columns:repeat(5,minmax(0,1fr))}
-dialog .opts.n button{font-size:20px}
-dialog .opts button[aria-pressed=true]{background:var(--main);color:#fff;border-color:var(--main)}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:5}
+dialog h3{font-size:20px}
+.opts{display:grid;gap:8px;margin-top:12px}
+.opts.n{grid-template-columns:repeat(5,minmax(0,1fr))}
+.opts.n button{font-size:20px;padding:0}
+.pick{display:flex;align-items:center;gap:12px;text-align:left;font-weight:400}
+.pick .bx{width:26px;height:26px;border-radius:7px;border:2px solid var(--mut);flex:none;display:grid;place-items:center;font-size:16px}
+.pick[aria-pressed=true]{background:var(--card);color:var(--ink);border-color:var(--main)}
+.pick[aria-pressed=true] .bx{background:var(--main);border-color:var(--main);color:#fff}
+.pick small{color:var(--mut);margin-left:auto;font-size:13px}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
 .toast.on{opacity:1}
-@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(prefers-reduced-motion:reduce){.toast,.sw .tg::after{transition:none}}
 </style>
 </head>
 <body>
-<header class="band"><div class="wrap">
-  <h1>График администраторов</h1>
-  <p>Клиника «Остеомед», каждый день с <span id="hrsTop">8:00 до 21:00</span>.</p>
-  <div class="bar">
-    <div class="month"><button id="prev" aria-label="Предыдущий месяц">‹</button><b id="mname"></b><button id="next" aria-label="Следующий месяц">›</button></div>
-    <button class="go" id="gen">Составить график</button>
-    <button id="pdf">PDF для печати</button>
-    <button id="xls" hidden>Скачать Excel</button>
-    <button id="copy">Копировать</button>
-    <button id="undo" disabled>Отменить</button>
-  </div>
-</div></header>
-
-<section class="band"><div class="wrap">
-  <div class="sum" id="sum"></div>
-  <div class="tabs"><button id="tGrid" aria-pressed="true">Таблица</button><button id="tDays" aria-pressed="false">По дням</button></div>
-  <div id="vGrid"><div class="scroll"><table class="g" id="grid"></table></div>
-    <div class="legend" id="legend"></div>
-    <p class="hint" style="margin-top:8px">Цифра под датой — сколько администраторов нужно, нажмите, чтобы изменить. Нажмите на клетку, чтобы поставить или убрать человека вручную: такая правка (точка в углу) сохранится, если составить график заново.</p>
-  </div>
-  <div id="vDays" hidden><div class="days" id="days"></div></div>
-  <h3>Сколько дней у каждого</h3>
-  <div class="load" id="load"></div>
-</div></section>
-
-<section class="band set"><div class="wrap grid2">
-  <div>
-    <h2>Сколько нужно в день</h2>
-    <p class="hint" style="margin-bottom:10px">Нажмите на день, чтобы выбрать 1, 2, 3 администратора или 0, если клиника не работает. Дни, изменённые вручную, обведены.</p>
-    <div class="cal need" id="need"></div>
-    <h3>Обычно по дням недели</h3>
-    <div class="cal" id="defs"></div>
-    <p class="hint" style="margin-top:6px">Нажмите, чтобы поменять число. Ручные настройки отдельных дней остаются.</p>
-  </div>
-  <div>
-    <h2>Правила</h2>
-    <div class="row" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
-      <label>Не больше дней подряд<input id="maxRow" type="number" min="1" max="14" inputmode="numeric"></label>
-      <label>Часы работы<span style="display:flex;gap:6px"><input id="tStart" type="time"><input id="tEnd" type="time"></span></label>
-    </div>
-    <p class="hint" style="margin-top:10px">Правило «дней подряд» не касается резерва и постоянных дней. Резерв ставится, только если день иначе не закрыть.</p>
-  </div>
-</div></section>
-
-<section class="band"><div class="wrap">
-  <h2>Администраторы</h2>
-  <p class="hint" style="margin-bottom:14px">Перед составлением отметьте просьбы о выходных. Нажмите на день: один раз — «нужен выходной», второй — «по возможности», третий — снять.</p>
-  <div class="emps" id="emps"></div>
-  <div class="bar"><button id="addEmp">+ Добавить администратора</button></div>
-  <p class="status" id="status"></p>
-</div></section>
-
-<dialog id="dlg"><h3 id="dTitle" style="margin:0"></h3><p class="hint" id="dSub" style="margin-top:6px"></p><div class="opts" id="dOpts"></div></dialog>
+<div class="top"><button id="back" hidden aria-label="Назад">‹</button><h1 id="ttl">График</h1></div>
+<main id="view"></main>
+<p class="status" id="status" style="text-align:center;padding:0 16px"></p>
+<nav>
+  <button data-tab="sched" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>График</button>
+  <button data-tab="admins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><circle cx="18" cy="9" r="3"/><path d="M17 15c3 0 5 2 5 5"/></svg>Администраторы</button>
+  <button data-tab="days"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6"/></svg>Дни клиники</button>
+</nav>
+<button id="undo" hidden disabled></button>
+<dialog id="dlg"><h3 id="dTitle"></h3><p class="hint" id="dSub"></p><div class="opts" id="dOpts"></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -182,7 +160,7 @@ const LS='osteomed-grafik-v2';
 
 function seed(){
   const E=[['Светлана Сергеевна','reserve',[],'n'],['Карина','normal',[],'less'],['Марина','fixed',[1,3,5],'n'],['Татьяна','normal',[],'n'],['Василина','normal',[],'n'],['Иван','normal',[],'n']];
-  return {y:nm.getFullYear(),m:nm.getMonth(),start:'08:00',end:'21:00',def:[1,2,2,2,2,2,2],need:{},maxRow:2,
+  return {y:nm.getFullYear(),m:nm.getMonth(),start:'08:00',end:'21:00',def:[1,2,2,2,2,2,2],need:{},maxRow:2,wk:4,
     emps:E.map(([n,r,d,l])=>({id:uid(),name:n,role:r,days:d,load:l,min:'',max:'',off:{}})),sched:{},locks:{}};
 }
 let S=seed(),hist=[],db=null,saveT=null,dl=null;
@@ -196,7 +174,7 @@ const needOn=d=>S.need[K(d)]??S.def[dow(d)];
 const hours=()=>{const[a,b]=S.start.split(':').map(Number),[c,e]=S.end.split(':').map(Number);return Math.round((c*60+e-a*60-b)/6)/10};
 const fmtT=t=>t.replace(/^0/,'');
 
-function push(){hist.push(JSON.stringify(S));if(hist.length>40)hist.shift();$('undo').disabled=false}
+function push(){hist.push(JSON.stringify(S));if(hist.length>40)hist.shift()}
 function save(){
   try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
   window.claude?.hot?.snapshot?.(()=>S);
@@ -267,7 +245,7 @@ function tryOnce(){
 }
 
 /* ---------- подсчёты ---------- */
-function weeks(){const N=dim(),r=[];let c=[];for(let d=1;d<=N;d++){c.push(d);if(dow(d)===0||d===N){r.push(c);c=[]}}return r}
+function weeks(){const N=dim(),r=[];let c=[];const end=((S.wk??4)+6)%7;for(let d=1;d<=N;d++){c.push(d);if(dow(d)===end||d===N){r.push(c);c=[]}}return r}
 function twoBreaks(){let n=0;S.emps.filter(e=>e.two&&e.role==='normal').forEach(e=>weeks().forEach(wk=>{if(wk.length<2)return;let ok=false;for(let i=0;i<wk.length-1;i++)if(!works(wk[i],e.id)&&!works(wk[i+1],e.id))ok=true;if(!ok)n++}));return n}
 const has=()=>Object.keys(S.sched).some(k=>k.startsWith(`${S.y}-${pad(S.m+1)}-`));
 const works=(d,id)=>(S.sched[K(d)]||[]).includes(id);
@@ -283,128 +261,11 @@ function stats(){
   return{st,miss,total};
 }
 function rowBreaks(){let n=0;S.emps.filter(e=>e.role==='normal').forEach(e=>{let s=0;for(let d=1;d<=dim();d++){s=works(d,e.id)?s+1:0;if(s===S.maxRow+1)n++}});return n}
-
-/* ---------- отрисовка ---------- */
-function render(){
-  $('mname').textContent=`${MON[S.m]} ${S.y}`;
-  $('hrsTop').textContent=`${fmtT(S.start)} до ${fmtT(S.end)}`;
-  const N=dim(),{st,miss,total}=stats(),g=has();
-  const askT=S.emps.reduce((a,e)=>a+st[e.id].ask,0),askO=S.emps.reduce((a,e)=>a+st[e.id].askOk,0);
-  const short=g?S.emps.filter(e=>e.min&&st[e.id].n<+e.min).length:0;
-  const bad=S.emps.reduce((a,e)=>a+st[e.id].bad,0),rb=g?rowBreaks():0;
-  const resE=S.emps.filter(e=>e.role==='reserve'),resN=resE.reduce((a,e)=>a+st[e.id].n,0);
-  $('sum').innerHTML=g?[`<span>Нужно мест за месяц <b>${total}</b></span>`,`<span class="${miss?'bad':''}">Не закрыто <b>${miss}</b></span>`,resE.length?`<span class="${resN?'bad':''}">Резерв выходит <b>${resN}</b> дн.</span>`:'',askT?`<span>Выходные «по возможности» учтены <b>${askO} из ${askT}</b></span>`:'',bad?`<span class="bad">Стоит в день, когда нужен выходной <b>${bad}</b></span>`:'',short?`<span class="bad">Не набрали минимум смен <b>${short}</b></span>`:'',(g&&twoBreaks())?`<span class="bad">Недель без 2 выходных подряд <b>${twoBreaks()}</b></span>`:'',rb?`<span class="bad">Больше ${S.maxRow} дней подряд <b>${rb}</b></span>`:''].join(''):`<span>График на ${MONG[S.m]} ещё не составлен. Отметьте просьбы о выходных ниже и нажмите «Составить график».</span>`;
-  let h='<thead><tr><th class="n" rowspan="2">Администратор</th>';
-  for(let d=1;d<=N;d++){const w=dow(d);h+=`<th class="${w===0||w===6?'we':''}">${d}<br>${WD[w]}</th>`}
-  h+='<th rowspan="2">Дней</th></tr><tr>';
-  for(let d=1;d<=N;d++)h+=`<th class="nd" data-nd="${d}" tabindex="0" aria-label="${d} ${MONG[S.m]}: нужно ${needOn(d)}"><span>${needOn(d)||'–'}</span></th>`;
-  h+='</tr></thead><tbody>';
-  S.emps.forEach(e=>{
-    h+=`<tr><th class="n" title="${esc(e.name)}">${esc(e.name)||'Без имени'}${e.role!=='normal'?`<small>${e.role==='reserve'?'резерв':'пост. дни'}</small>`:''}</th>`;
-    for(let d=1;d<=N;d++){
-      const k=K(d),w=works(d,e.id),o=e.off[k];
-      const cls=['c',w?'w':'',e.role==='fixed'?'fx':'',e.role==='reserve'?'rs':'',o===1?'no':'',o===2?'ask':'',S.locks[k+'|'+e.id]?'lk':''].join(' ');
-      h+=`<td class="${cls}" data-d="${d}" data-e="${e.id}" tabindex="0"><span>${w?'Р':''}</span></td>`;
-    }
-    h+=`<td class="tot">${st[e.id].n}</td></tr>`;
-  });
-  if(g){h+='<tr class="miss"><th class="n">Не хватает</th>';for(let d=1;d<=N;d++){const m=missOn(d);h+=`<td>${m||''}</td>`}h+='<td></td></tr>'}
-  $('grid').innerHTML=h+'</tbody>';
-  $('legend').innerHTML='<span><i style="background:var(--work)"></i>Р — работает</span><span><i style="background:var(--fix)"></i>постоянные дни</span><span><i style="background:var(--res)"></i>резерв</span><span><i style="background:repeating-linear-gradient(135deg,transparent 0 3px,#888 3px 4px)"></i>нужен выходной</span><span><i style="outline:2px dashed var(--acc);outline-offset:-2px"></i>выходной по возможности</span>';
-  let dh='';
-  for(let d=1;d<=N;d++){const a=staff(d),m=missOn(d);dh+=`<div class="day"><h3>${d} ${MONG[S.m]}, ${WD[dow(d)]}</h3><p>${needOn(d)===0&&!a.length?'Клиника не работает':a.map(x=>esc(x.name)).join(', ')||'—'}${m?` <span class="x">не хватает ${m}</span>`:''}</p></div>`}
-  $('days').innerHTML=dh;
-  const mx=Math.max(1,...S.emps.map(e=>st[e.id].n));
-  $('load').innerHTML=S.emps.map(e=>`<div><span>${esc(e.name)}${(e.min&&st[e.id].n<+e.min)?' <b style="color:var(--acc)">меньше минимума</b>':''}</span><span class="t"><i style="width:${st[e.id].n/mx*100}%;${e.role==='reserve'?'background:var(--res)':e.role==='fixed'?'background:var(--fix)':''}"></i></span><span>${st[e.id].n} дн.</span></div>`).join('');
-  renderSet();
-}
-function cal(cell){
-  const N=dim(),first=(dow(1)+6)%7;let h=['пн','вт','ср','чт','пт','сб','вс'].map(x=>`<b>${x}</b>`).join('');
-  for(let i=0;i<first;i++)h+='<span></span>';
-  for(let d=1;d<=N;d++)h+=cell(d);
-  return h;
-}
-function renderSet(){
-  $('need').innerHTML=cal(d=>{const n=needOn(d),ov=S.need[K(d)]!=null;return `<button data-d="${d}" class="k${n} ${ov?'ov':''}" aria-label="${d} ${MONG[S.m]}, нужно ${n}"><small>${d}</small><b>${n||'не раб.'}</b></button>`});
-  $('defs').innerHTML=WDO.map(w=>`<b>${WD[w]}</b>`).join('')+WDO.map(w=>`<button data-w="${w}" aria-label="${WD[w]}: ${S.def[w]}">${S.def[w]}</button>`).join('');
-  $('maxRow').value=S.maxRow;$('tStart').value=S.start;$('tEnd').value=S.end;
-  $('emps').innerHTML=S.emps.map((e,i)=>`<div class="emp" data-i="${i}">
-    <label>Имя<input id="en_${e.id}" data-f="name" value="${esc(e.name)}"></label>
-    <label>Как работает<select id="er_${e.id}" data-f="role">${Object.entries(ROLE).map(([k,v])=>`<option value="${k}" ${e.role===k?'selected':''}>${v}</option>`).join('')}</select></label>
-    ${e.role==='normal'?`<label>Нагрузка<select id="el_${e.id}" data-f="load"><option value="n" ${e.load!=='less'&&e.load!=='more'?'selected':''}>Как у всех</option><option value="less" ${e.load==='less'?'selected':''}>Поменьше</option><option value="more" ${e.load==='more'?'selected':''}>Побольше</option></select></label>
-    <label class="chk"><input type="checkbox" id="etwo_${e.id}" data-f="two" ${e.two?'checked':''}>Раз в неделю 2 выходных подряд</label>
-    <div class="row"><label>Не меньше смен в месяц<input id="emin_${e.id}" data-f="min" type="number" min="0" max="31" inputmode="numeric" placeholder="не важно" value="${esc(e.min??'')}"></label><label>Не больше смен в месяц<input id="emax_${e.id}" data-f="max" type="number" min="0" max="31" inputmode="numeric" placeholder="не важно" value="${esc(e.max??'')}"></label></div>`:''}
-    ${e.role==='fixed'?`<div><p class="hint" style="margin-bottom:4px">Работает строго в эти дни:</p><div class="wd">${WDO.map(w=>`<button data-fw="${w}" aria-pressed="${e.days.includes(w)}">${WD[w]}</button>`).join('')}</div></div>`:''}
-    <p class="hint">Выходные в ${MONG[S.m].replace(/я$/,'е').replace(/а$/,'е')}:</p>
-    <div class="cal" data-cal="${e.id}">${cal(d=>{const v=e.off[K(d)];return `<button data-d="${d}" class="${v?'n'+v:''}" aria-label="${d}: ${v===1?'нужен выходной':v===2?'по возможности':'нет отметки'}">${d}</button>`})}</div>
-    <button data-rm="${i}" style="justify-self:start;color:var(--mut)">Удалить</button></div>`).join('');
-}
-
-/* ---------- диалог ---------- */
-let mode=null;
-function dlg(title,sub,html,cls){$('dTitle').textContent=title;$('dSub').textContent=sub;$('dOpts').className='opts '+(cls||'');$('dOpts').innerHTML=html;$('dlg').showModal()}
-function openCell(d,eid){
-  const e=empById(eid),k=K(d),l=S.locks[k+'|'+eid],o=e.off[k];mode={t:'cell',d,eid};
-  dlg(`${e.name}, ${d} ${MONG[S.m]} (${WD[dow(d)]})`,o===1?'Просила выходной в этот день.':o===2?'Просила выходной по возможности.':'',
-   `<button data-v="on">Работает</button><button data-v="off">Выходной</button>${l?'<button data-v="free">Снять ручную правку</button>':''}<button data-v="x">Закрыть</button>`);
-}
-function openNeed(d){
-  mode={t:'need',d};const n=needOn(d);
-  dlg(`${d} ${MONG[S.m]}, ${WD[dow(d)]}`,'Сколько администраторов нужно в этот день? 0 — клиника не работает.',
-   [0,1,2,3,4].map(x=>`<button data-v="${x}" aria-pressed="${x===n}">${x}</button>`).join('')+(S.need[K(d)]!=null?`<button data-v="def" style="grid-column:1/-1;font-size:16px">Как обычно (${S.def[dow(d)]})</button>`:'')+'<button data-v="x" style="grid-column:1/-1;font-size:16px">Закрыть</button>','n');
-}
-$('dOpts').addEventListener('click',ev=>{
-  const b=ev.target.closest('button');if(!b||!mode)return;const v=b.dataset.v;
-  if(v==='x'){$('dlg').close();return}
-  push();
-  if(mode.t==='cell'){
-    const{d,eid}=mode,k=K(d),day=S.sched[k]||(S.sched[k]=[]);
-    if(v==='free')delete S.locks[k+'|'+eid];
-    else{S.locks[k+'|'+eid]=v;const i=day.indexOf(eid);if(v==='on'&&i<0)day.push(eid);if(v==='off'&&i>=0)day.splice(i,1)}
-  }else{
-    const k=K(mode.d);if(v==='def')delete S.need[k];else S.need[k]=+v;
-  }
-  $('dlg').close();save();render();
-});
-$('grid').addEventListener('click',ev=>{const td=ev.target.closest('td.c');if(td)return openCell(+td.dataset.d,td.dataset.e);const th=ev.target.closest('th.nd');if(th)openNeed(+th.dataset.nd)});
-$('grid').addEventListener('keydown',ev=>{if(ev.key!=='Enter'&&ev.key!==' ')return;const td=ev.target.closest('td.c'),th=ev.target.closest('th.nd');if(td||th)ev.preventDefault();if(td)openCell(+td.dataset.d,td.dataset.e);if(th)openNeed(+th.dataset.nd)});
-
-/* ---------- настройки ---------- */
-$('need').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=+b.dataset.d,k=K(d);push();const n=(needOn(d)+1)%4;if(n===S.def[dow(d)])delete S.need[k];else S.need[k]=n;save();render()});
-$('defs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;push();const w=+b.dataset.w;S.def[w]=(S.def[w]+1)%4;save();render()});
-$('maxRow').onchange=e=>{push();S.maxRow=Math.max(1,Math.min(14,+e.target.value||2));save();render()};
-$('tStart').onchange=e=>{push();S.start=e.target.value||'08:00';save();render()};
-$('tEnd').onchange=e=>{push();S.end=e.target.value||'21:00';save();render()};
-$('emps').addEventListener('change',ev=>{
-  const c=ev.target.closest('.emp'),f=ev.target.dataset.f;if(!c||!f)return;
-  push();let v=ev.target.type==='checkbox'?ev.target.checked:ev.target.value;if(f==='min'||f==='max')v=v===''?'':String(Math.max(0,Math.min(31,Math.round(+v)||0)));S.emps[+c.dataset.i][f]=v;save();render();
-});
-$('emps').addEventListener('click',ev=>{
-  const b=ev.target.closest('button');if(!b)return;const c=b.closest('.emp');
-  if(b.dataset.rm!=null){const e=S.emps[+b.dataset.rm];push();S.emps.splice(+b.dataset.rm,1);toast(`${e.name||'Сотрудник'} удалён(а). Можно отменить.`);save();render();return}
-  if(b.dataset.fw!=null){push();const e=S.emps[+c.dataset.i],w=+b.dataset.fw;e.days=e.days.includes(w)?e.days.filter(x=>x!==w):[...e.days,w];save();render();return}
-  const cl=b.closest('[data-cal]');if(!cl)return;
-  const e=empById(cl.dataset.cal),k=K(+b.dataset.d);push();
-  const v=e.off[k];if(!v)e.off[k]=1;else if(v===1)e.off[k]=2;else delete e.off[k];
-  save();render();
-});
-$('addEmp').onclick=()=>{push();S.emps.push({id:uid(),name:'Новый администратор',role:'normal',days:[],load:'n',min:'',max:'',two:false,off:{}});save();render()};
-
-/* ---------- верхняя панель ---------- */
-$('gen').onclick=generate;
-$('prev').onclick=()=>{S.m--;if(S.m<0){S.m=11;S.y--}save();render()};
-$('next').onclick=()=>{S.m++;if(S.m>11){S.m=0;S.y++}save();render()};
-$('undo').onclick=()=>{const p=hist.pop();if(p){S=JSON.parse(p);save();render()}$('undo').disabled=!hist.length};
-const tab=g=>{$('vGrid').hidden=!g;$('vDays').hidden=g;$('tGrid').setAttribute('aria-pressed',g);$('tDays').setAttribute('aria-pressed',!g)};
-$('tGrid').onclick=()=>tab(true);$('tDays').onclick=()=>tab(false);
-
 function asText(){
   let t=`График администраторов, ${MON[S.m]} ${S.y} (${fmtT(S.start)}–${fmtT(S.end)})\n\n`;
   for(let d=1;d<=dim();d++){const m=missOn(d);t+=`${d} ${MONG[S.m]}, ${WD[dow(d)]}: ${staff(d).map(e=>e.name).join(', ')||'—'}${m?` (не хватает ${m})`:''}\n`}
   return t;
 }
-$('copy').onclick=async()=>{if(!has()){toast('Сначала составьте график');return}try{await navigator.clipboard.writeText(asText());toast('Скопировано, можно вставить в WhatsApp или Telegram')}catch(e){toast('Не удалось скопировать')}};
-
 function xlsx(){
   const N=dim(),{st}=stats(),wb=XLSX.utils.book_new();
   const head=['Администратор'];for(let d=1;d<=N;d++)head.push(`${d} ${WD[dow(d)]}`);head.push('Дней');
@@ -420,13 +281,6 @@ function xlsx(){
   XLSX.utils.book_append_sheet(wb,ws2,'По дням');
   return XLSX.write(wb,{bookType:'xlsx',type:'array'});
 }
-$('xls').onclick=async()=>{
-  if(!has()){toast('Сначала составьте график');return}
-  if(!window.XLSX||!dl){toast('Скачивание здесь недоступно, используйте «Копировать»');return}
-  try{await dl.save({filename:`График администраторов ${MON[S.m]} ${S.y}.xlsx`,data:new Uint8Array(xlsx())});toast('Файл сохранён')}
-  catch(e){toast(e?.code==='declined'?'Скачивание отменено':e?.code==='host_unavailable'?'В этом приложении файл не сохранить. Откройте страницу в браузере.':'Не удалось сохранить файл')}
-};
-
 /* ---------- PDF-календарь ---------- */
 async function calCanvas(){
   try{await document.fonts?.ready}catch(e){}
@@ -470,14 +324,221 @@ function pdfFrom(canvas){
   add(t+`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
   const out=new Uint8Array(len);let p=0;parts.forEach(u=>{out.set(u,p);p+=u.length});return out;
 }
-$('pdf').onclick=async()=>{
-  if(!has()){toast('Сначала составьте график');return}
+
+/* ---------- экраны ---------- */
+let V={tab:'sched',sub:null},gv='list',calMode=1,mode=null;
+const go=(tab,sub=null)=>{V={tab,sub};render();scrollTo(0,0)};
+const roleCol=e=>e.role==='reserve'?'var(--res)':e.role==='fixed'?'var(--fix)':'var(--work)';
+const chipCls=e=>e.role==='reserve'?'chip rs':e.role==='fixed'?'chip fx':'chip';
+const monthBar=()=>`<div class="month"><button data-a="prev" aria-label="Предыдущий месяц">‹</button><b>${MON[S.m]} ${S.y}</b><button data-a="next" aria-label="Следующий месяц">›</button></div>`;
+const dayName=d=>`${d} ${MONG[S.m]}, ${WD[dow(d)]}`;
+const offCount=e=>{let n=0;for(let d=1;d<=dim();d++)if(e.off[K(d)])n++;return n};
+const stepper=(a,val,ph)=>`<span class="stp"><button data-a="${a}" data-v="-1" aria-label="Меньше">−</button><input id="in_${a}" data-in="${a}" type="number" inputmode="numeric" min="0" max="31" placeholder="${ph||''}" value="${esc(val)}" style="width:4.2em;text-align:center;padding:0 4px"><button data-a="${a}" data-v="1" aria-label="Больше">+</button></span>`;
+const WDG=['воскресенья','понедельника','вторника','среды','четверга','пятницы','субботы'];
+const WDS=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+
+function summary(e){
+  if(e.role==='reserve')return 'Резерв: выходит, только если больше некому';
+  if(e.role==='fixed')return 'Постоянно: '+(WDO.filter(w=>e.days.includes(w)).map(w=>WD[w]).join(', ')||'дни не выбраны');
+  const p=[`Не больше ${S.maxRow} дн. подряд`];
+  if(e.load==='less')p.push('работает поменьше');if(e.load==='more')p.push('работает побольше');
+  if(e.min)p.push(`минимум ${e.min} смен`);if(e.max)p.push(`максимум ${e.max} смен`);
+  if(e.two)p.push('2 выходных подряд в неделю');
+  return p.join(' · ');
+}
+
+function render(){
+  const t=V.tab,s=V.sub;
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  $('back').hidden=!s;
+  let h='';
+  if(s&&s.t==='admin'&&empById(s.id)){$('ttl').textContent=empById(s.id).name||'Администратор';h=vAdmin(empById(s.id))}
+  else if(s&&s.t==='acal'&&empById(s.id)){$('ttl').textContent='Выходные: '+(empById(s.id).name||'');h=vACal(empById(s.id))}
+  else if(t==='admins'){V.sub=null;$('back').hidden=true;$('ttl').textContent='Администраторы';h=vAdmins()}
+  else if(t==='days'){$('ttl').textContent='Дни клиники';h=vDays()}
+  else{$('ttl').textContent='График';h=vSched()}
+  const f=document.activeElement?.id;
+  $('view').innerHTML=h;
+  if(f&&$(f)&&$(f).tagName==='INPUT')$(f).focus();
+}
+
+function vSched(){
+  const g=has(),{st,miss}=stats();let h=monthBar();
+  if(!g)h+=`<div class="steps"><b>Как составить график на ${MON[S.m].toLowerCase()}</b><ol>
+    <li>Внизу откройте «Администраторы», нажмите на человека, потом «Календарь выходных» и отметьте дни, когда ему нужен выходной.</li>
+    <li>Откройте «Дни клиники» и проверьте, сколько администраторов нужно в каждый день.</li>
+    <li>Вернитесь сюда и нажмите большую кнопку.</li></ol></div>`;
+  h+=`<button class="big" data-a="gen">${g?'Составить заново':'Составить график'}</button>`;
+  if(!g)return h;
+  // проблемы
+  const P=[];const N=dim();
+  const md=[];for(let d=1;d<=N;d++)if(missOn(d))md.push(d);
+  if(md.length)P.push(`Не хватает людей: <b>${md.map(d=>d+' '+MONG[S.m]).join(', ')}</b>. Нажмите на день и поставьте кого-нибудь вручную.`);
+  S.emps.filter(e=>e.role==='reserve'&&st[e.id].n).forEach(e=>P.push(`${esc(e.name)} выходит из резерва: <b>${st[e.id].n} дн.</b>`));
+  S.emps.forEach(e=>{if(st[e.id].bad)P.push(`${esc(e.name)} стоит в день, когда просила выходной: <b>${st[e.id].bad}</b>`)});
+  S.emps.forEach(e=>{if(e.min&&st[e.id].n<+e.min)P.push(`${esc(e.name)}: всего <b>${st[e.id].n}</b> смен, а нужно не меньше ${e.min}`)});
+  S.emps.forEach(e=>{if(e.max&&st[e.id].n>+e.max)P.push(`${esc(e.name)}: <b>${st[e.id].n}</b> смен, больше нормы ${e.max}`)});
+  const tb=twoBreaks();if(tb)P.push(`Недель, где кому-то не досталось 2 выходных подряд: <b>${tb}</b>`);
+  const rb=rowBreaks();if(rb)P.push(`Кто-то работает больше ${S.maxRow} дней подряд: <b>${rb}</b> раз`);
+  const askT=S.emps.reduce((a,e)=>a+st[e.id].ask,0),askO=S.emps.reduce((a,e)=>a+st[e.id].askOk,0);
+  h+=P.length?`<div class="warn">${P.map(p=>`<p>${p}</p>`).join('')}</div>`:`<div class="ok">Все дни закрыты, правила соблюдены${askT?`, выходные «по возможности» учтены ${askO} из ${askT}`:''}.</div>`;
+  h+=`<div class="seg"><button data-a="gv" data-v="list" aria-pressed="${gv==='list'}">По дням</button><button data-a="gv" data-v="table" aria-pressed="${gv==='table'}">Таблица</button></div>`;
+  if(gv==='list'){
+    h+='<p class="hint" style="margin:0 0 8px">Нажмите на день, чтобы поменять, кто работает.</p><div class="dlist">';
+    for(let d=1;d<=N;d++){const a=staff(d),m=missOn(d),w=dow(d);
+      h+=`<button class="dl ${w===0||w===6?'we':''}" data-a="day" data-v="${d}"><span class="dn">${d}<small>${WD[w]}</small></span><span class="who">${needOn(d)===0&&!a.length?'<span class="chip z">не работаем</span>':a.map(e=>`<span class="${chipCls(e)}">${esc(e.name)}</span>`).join('')}${m?`<span class="chip x">не хватает ${m}</span>`:''}</span></button>`}
+    h+='</div>';
+  }else{
+    h+='<div class="scroll"><table class="g"><thead><tr><th class="n">Имя</th>';
+    for(let d=1;d<=N;d++){const w=dow(d);h+=`<th class="${w===0||w===6?'we':''}">${d}<br>${WD[w]}</th>`}
+    h+='<th>Дней</th></tr></thead><tbody>';
+    S.emps.forEach(e=>{h+=`<tr><th class="n">${esc(e.name)}</th>`;for(let d=1;d<=N;d++){const w=works(d,e.id);h+=`<td class="${e.role==='fixed'?'fx':e.role==='reserve'?'rs':''} ${e.off[K(d)]===1?'no':''}">${w?'<span></span>':''}</td>`}h+=`<td><b>${st[e.id].n}</b></td></tr>`});
+    h+='</tbody></table></div><p class="hint">Заштрихованы дни, когда человек просил выходной. Менять удобнее во вкладке «По дням».</p>';
+  }
+  h+=`<h2>Сохранить или отправить</h2><div class="btns"><button class="pri" data-a="pdf">PDF для печати</button>${dl?'<button data-a="xls">Excel</button>':''}<button data-a="copy">Копировать текстом</button></div>`;
+  if(hist.length)h+=`<div class="btns"><button data-a="undo">Отменить последнее действие</button></div>`;
+  const mx=Math.max(1,...S.emps.map(e=>st[e.id].n));
+  h+='<h2>Сколько дней у каждого</h2><div class="load">'+S.emps.map(e=>`<div><span>${esc(e.name)}</span><span class="t"><i style="width:${st[e.id].n/mx*100}%;background:${e.role==='normal'?'var(--main)':roleCol(e)}"></i></span><span>${st[e.id].n} дн.</span></div>`).join('')+'</div>';
+  return h;
+}
+
+function vAdmins(){
+  return '<p class="hint" style="margin:0 0 12px">Нажмите на человека, чтобы открыть его правила и календарь выходных.</p><div class="alist">'+
+    S.emps.map(e=>{const o=offCount(e);return `<button class="arow" data-a="open" data-v="${e.id}"><span class="ava" style="background:${roleCol(e)}">${esc((e.name||'?').trim()[0]||'?')}</span><span><b>${esc(e.name)||'Без имени'}</b><small>${esc(summary(e))}</small>${o?`<small>Выходных в ${MONG[S.m].replace(/я$/,'е').replace(/а$/,'е')} отмечено: ${o}</small>`:''}</span><i>›</i></button>`}).join('')+
+    '</div><div class="btns"><button class="pri" data-a="add">+ Добавить администратора</button></div>';
+}
+
+function vAdmin(e){
+  const R=[['normal','Обычный график','Программа сама ставит в график по правилам ниже'],['fixed','Постоянные дни','Всегда работает в выбранные дни недели'],['reserve','Резерв','Ставится, только если день больше некем закрыть']];
+  let h=`<label class="hint" for="in_name">Имя</label><input id="in_name" data-in="name" value="${esc(e.name)}" autocomplete="off">`;
+  const o=offCount(e);
+  h+=`<button class="big" style="margin-top:14px;background:var(--main);border-color:var(--main)" data-a="acal">Календарь выходных · ${MON[S.m]}${o?` (${o})`:''}</button>`;
+  h+='<div class="box"><h3>Как работает</h3>'+R.map(([k,t,s])=>`<button class="opt" data-a="role" data-v="${k}" aria-pressed="${e.role===k}"><span class="r"></span><span><b>${t}</b><small>${s}</small></span></button>`).join('');
+  if(e.role==='fixed')h+=`<p class="hint" style="margin-top:12px">В какие дни работает:</p><div class="wd">${WDO.map(w=>`<button data-a="fday" data-v="${w}" aria-pressed="${e.days.includes(w)}">${WD[w]}</button>`).join('')}</div>`;
+  h+='</div>';
+  if(e.role==='normal'){
+    h+=`<div class="box"><h3>Правила</h3>
+      <p class="hint" style="margin:0">Нагрузка</p>
+      <div class="seg" style="margin:6px 0 4px">${[['less','Поменьше'],['n','Как у всех'],['more','Побольше']].map(([k,t])=>`<button data-a="load" data-v="${k}" aria-pressed="${(e.load||'n')===k}">${t}</button>`).join('')}</div>
+      <div class="step"><span>Не меньше смен в месяц</span>${stepper('min',e.min,'нет')}</div>
+      <div class="step"><span>Не больше смен в месяц</span>${stepper('max',e.max,'нет')}</div>
+      <button class="sw" data-a="two" aria-pressed="${!!e.two}"><span class="tg"></span><span>Раз в неделю 2 выходных подряд<br><small class="hint">Неделя считается с ${WDG[S.wk??4]}</small></span></button>
+      <p class="hint">«нет» — не важно, программа решит сама.</p><p class="hint">Не больше ${S.maxRow} дней подряд — общее правило, меняется в «Дни клиники».</p></div>`;
+  }
+  h+='<button class="danger wide" data-a="del">Удалить администратора</button>';
+  return h;
+}
+
+function vACal(e){
+  let h=monthBar();
+  h+=`<p class="hint" style="margin:0 0 6px">Сначала выберите, что отмечаете, потом нажимайте на дни.</p><div class="seg" style="margin-top:0">${[[1,'Нужен выходной'],[2,'По возможности'],[0,'Стереть']].map(([k,t])=>`<button data-a="cm" data-v="${k}" aria-pressed="${calMode===k}">${t}</button>`).join('')}</div>`;
+  h+='<div class="cal">'+['пн','вт','ср','чт','пт','сб','вс'].map(x=>`<b>${x}</b>`).join('');
+  for(let i=0;i<(dow(1)+6)%7;i++)h+='<span></span>';
+  for(let d=1;d<=dim();d++){const v=e.off[K(d)];h+=`<button data-a="mark" data-v="${d}" class="${v?'n'+v:''}" aria-label="${d}: ${v===1?'нужен выходной':v===2?'по возможности':'без отметки'}">${d}</button>`}
+  h+='</div><div class="leg"><span><i style="background:#5d6375"></i>нужен выходной (точно не поставим)</span><span><i style="border:2px dashed var(--acc)"></i>по возможности</span></div>';
+  h+='<div class="btns"><button class="pri" data-a="back">Готово</button></div>';
+  return h;
+}
+
+function vDays(){
+  let h=monthBar()+'<p class="hint" style="margin:0 0 8px">Цифра в дне — сколько администраторов нужно. Нажмите на день, чтобы изменить. Обведены дни, изменённые вручную.</p><div class="cal">'+['пн','вт','ср','чт','пт','сб','вс'].map(x=>`<b>${x}</b>`).join('');
+  for(let i=0;i<(dow(1)+6)%7;i++)h+='<span></span>';
+  for(let d=1;d<=dim();d++){const n=needOn(d);h+=`<button data-a="need" data-v="${d}" class="${n===0?'k0':''} ${S.need[K(d)]!=null?'ov':''}" aria-label="${d}: нужно ${n}"><small>${d}</small><em>${n||'–'}</em></button>`}
+  h+='</div><p class="hint">«–» — клиника не работает.</p>';
+  h+='<h2>Обычно по дням недели</h2><div class="box" style="margin-top:0">'+WDO.map(w=>`<div class="step"><span>${WDS[w][0].toUpperCase()+WDS[w].slice(1)}</span>${stepper('def'+w,S.def[w])}</div>`).join('')+'<p class="hint">Действует на все дни, кроме изменённых вручную.</p></div>';
+  h+=`<h2>Общие правила</h2><div class="box" style="margin-top:0">
+    <div class="step"><span>Не больше дней подряд (обычный график)</span>${stepper('row',S.maxRow)}</div>
+    <p class="hint" style="margin-top:14px">Рабочая неделя начинается с:</p>
+    <div class="wd">${WDO.map(w=>`<button data-a="wk" data-v="${w}" aria-pressed="${(S.wk??4)===w}">${WD[w]}</button>`).join('')}</div>
+    <p class="hint" style="margin-top:14px">Часы работы клиники</p>
+    <div style="display:flex;gap:8px;margin-top:6px"><input id="in_ts" data-in="ts" type="time" value="${esc(S.start)}"><input id="in_te" data-in="te" type="time" value="${esc(S.end)}"></div></div>`;
+  return h;
+}
+
+/* ---------- диалоги ---------- */
+function dlg(title,sub,html,cls){$('dTitle').textContent=title;$('dSub').textContent=sub;$('dOpts').className='opts '+(cls||'');$('dOpts').innerHTML=html;if(!$('dlg').open)$('dlg').showModal()}
+function openDay(d){
+  mode={t:'day',d};const k=K(d),n=needOn(d),a=staff(d);
+  dlg(dayName(d),`Нужно ${n}, стоит ${a.length}. Нажмите на имя, чтобы поставить или убрать.`,
+    S.emps.map(e=>{const w=works(d,e.id),o=e.off[k];return `<button class="pick" data-v="t:${e.id}" aria-pressed="${w}"><span class="bx">${w?'✓':''}</span>${esc(e.name)}<small>${o===1?'просила выходной':o===2?'выходной по возм.':e.role==='reserve'?'резерв':''}</small></button>`}).join('')+
+    `<div class="step"><span>Сколько нужно</span><span class="stp"><button data-v="n:-1" aria-label="Меньше">−</button><output>${n||'не раб.'}</output><button data-v="n:1" aria-label="Больше">+</button></span></div><button class="pri" data-v="x">Готово</button>`);
+}
+function openNeed(d){
+  mode={t:'need',d};const n=needOn(d);
+  dlg(dayName(d),'Сколько администраторов нужно? «0» — клиника не работает.',
+    [0,1,2,3,4].map(x=>`<button data-v="${x}" aria-pressed="${x===n}">${x}</button>`).join('')+(S.need[K(d)]!=null?`<button data-v="def" style="grid-column:1/-1;font-size:17px">Как обычно (${S.def[dow(d)]})</button>`:'')+'<button data-v="x" style="grid-column:1/-1;font-size:17px">Закрыть</button>','n');
+}
+$('dOpts').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b||!mode)return;const v=b.dataset.v;
+  if(v==='x'){$('dlg').close();return}
+  if(mode.t==='del'){if(v==='yes'){push();S.emps=S.emps.filter(e=>e.id!==mode.id);save();$('dlg').close();toast('Удалено. Можно отменить на вкладке «График».');go('admins')}return}
+  if(mode.t==='day'){
+    const d=mode.d,k=K(d);push();
+    if(v.startsWith('t:')){const id=v.slice(2),day=S.sched[k]||(S.sched[k]=[]),i=day.indexOf(id);if(i<0){day.push(id);S.locks[k+'|'+id]='on'}else{day.splice(i,1);S.locks[k+'|'+id]='off'}}
+    else if(v.startsWith('n:')){const n=Math.max(0,Math.min(5,needOn(d)+ +v.slice(2)));if(n===S.def[dow(d)])delete S.need[k];else S.need[k]=n}
+    save();render();openDay(d);return;
+  }
+  if(mode.t==='need'){push();const k=K(mode.d);if(v==='def')delete S.need[k];else S.need[k]=+v;$('dlg').close();save();render()}
+});
+
+/* ---------- нажатия ---------- */
+const cur=()=>V.sub?empById(V.sub.id):null;
+$('view').addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,e=cur();
+  switch(a){
+    case 'prev':S.m--;if(S.m<0){S.m=11;S.y--}save();render();break;
+    case 'next':S.m++;if(S.m>11){S.m=0;S.y++}save();render();break;
+    case 'gen':generate();break;
+    case 'gv':gv=v;render();break;
+    case 'day':openDay(+v);break;
+    case 'undo':{const p=hist.pop();if(p){S=JSON.parse(p);save();render();toast('Отменено')}break}
+    case 'pdf':doPdf();break;
+    case 'xls':doXls();break;
+    case 'copy':doCopy();break;
+    case 'open':go('admins',{t:'admin',id:v});break;
+    case 'add':{push();const n={id:uid(),name:'Новый администратор',role:'normal',days:[],load:'n',min:'',max:'',two:false,off:{}};S.emps.push(n);save();go('admins',{t:'admin',id:n.id});setTimeout(()=>{$('in_name')?.focus();$('in_name')?.select()},50);break}
+    case 'acal':go('admins',{t:'acal',id:e.id});break;
+    case 'back':go('admins',{t:'admin',id:e.id});break;
+    case 'role':push();e.role=v;save();render();break;
+    case 'fday':{push();const w=+v;e.days=e.days.includes(w)?e.days.filter(x=>x!==w):[...e.days,w];save();render();break}
+    case 'load':push();e.load=v;save();render();break;
+    case 'two':push();e.two=!e.two;save();render();break;
+    case 'min':case 'max':{push();const n=Math.max(0,Math.min(31,(+e[a]||0)+ +v));e[a]=n?String(n):'';save();render();break}
+    case 'del':mode={t:'del',id:e.id};dlg(`Удалить «${e.name}»?`,'Человек пропадёт из списка и из графика.','<button class="danger" style="margin:0" data-v="yes">Да, удалить</button><button data-v="x">Нет</button>');break;
+    case 'cm':calMode=+v;render();break;
+    case 'mark':{push();const k=K(+v);if(calMode)e.off[k]=calMode;else delete e.off[k];save();render();break}
+    case 'need':openNeed(+v);break;
+    case 'row':push();S.maxRow=Math.max(1,Math.min(14,S.maxRow+ +v));save();render();break;
+    case 'wk':push();S.wk=+v;save();render();break;
+    default:if(a.startsWith('def')){push();const w=+a.slice(3);S.def[w]=Math.max(0,Math.min(5,S.def[w]+ +v));save();render()}
+  }
+});
+$('view').addEventListener('change',ev=>{
+  const t=ev.target.dataset.in;if(!t)return;const e=cur(),val=ev.target.value;push();
+  if(t==='name'){e.name=val.trim()||'Без имени'}
+  else if(t==='min'||t==='max'){const n=Math.max(0,Math.min(31,Math.round(+val)||0));e[t]=n?String(n):''}
+  else if(t==='row'){S.maxRow=Math.max(1,Math.min(14,+val||2))}
+  else if(t.startsWith('def')){S.def[+t.slice(3)]=Math.max(0,Math.min(5,+val||0))}
+  else if(t==='ts'){S.start=val||'08:00'}else if(t==='te'){S.end=val||'21:00'}
+  save();render();
+});
+document.querySelector('nav').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)go(b.dataset.tab)});
+$('back').onclick=()=>{if(V.sub?.t==='acal')go('admins',{t:'admin',id:V.sub.id});else go('admins')};
+
+/* ---------- выгрузка ---------- */
+async function doCopy(){try{await navigator.clipboard.writeText(asText());toast('Скопировано, можно вставить в WhatsApp или Telegram')}catch(e){toast('Не удалось скопировать')}}
+async function doXls(){
+  if(!window.XLSX||!dl){toast('Скачивание здесь недоступно, используйте «Копировать текстом»');return}
+  try{await dl.save({filename:`График администраторов ${MON[S.m]} ${S.y}.xlsx`,data:new Uint8Array(xlsx())});toast('Файл сохранён')}
+  catch(e){toast(e?.code==='declined'?'Скачивание отменено':e?.code==='host_unavailable'?'В этом приложении файл не сохранить. Откройте страницу в браузере.':'Не удалось сохранить файл')}
+}
+async function doPdf(){
   const c=await calCanvas();
   if(dl){try{await dl.save({filename:`График администраторов ${MON[S.m]} ${S.y}.pdf`,data:pdfFrom(c)});toast('PDF сохранён');return}catch(e){if(e?.code==='declined'){toast('Сохранение отменено');return}}}
-  dlg('Календарь на '+MONG[S.m].replace(/я$/,'ь').replace(/а$/,''),'Сохранить PDF здесь не получилось. Нажмите на картинку и удерживайте, чтобы сохранить её.','<img id="calImg" alt="Календарь" style="width:100%;border:1px solid var(--line);border-radius:8px"><button data-v="x">Закрыть</button>');
-  $('calImg').src=c.toDataURL('image/png');mode={t:'img'};
-};
-
+  mode={t:'img'};
+  dlg('Календарь на '+MON[S.m].toLowerCase(),'Сохранить PDF здесь не получилось. Нажмите на картинку и подержите, чтобы сохранить её.','<img id="calImg" alt="Календарь" style="width:100%;border:1px solid var(--line);border-radius:8px"><button data-v="x">Закрыть</button>');
+  $('calImg').src=c.toDataURL('image/png');
+}
 /* ---------- запуск ---------- */
 function load(d){if(d&&Array.isArray(d.emps)&&Array.isArray(d.def)){S=Object.assign(seed(),d);S.emps.forEach(e=>{e.load??='n';e.min??='';e.max??='';e.two??=false;e.days??=[];e.off??={}})}}
 function start(data){
@@ -485,12 +546,12 @@ function start(data){
   else{try{const l=localStorage.getItem(LS);if(l)load(JSON.parse(l))}catch(e){}}
   render();
   status('Данные хранятся на этом устройстве');
-  window.claude?.use?.('downloads').then(d=>{if(d){dl=d;$('xls').hidden=false}}).catch(()=>{});
+  window.claude?.use?.('downloads').then(d=>{if(d){dl=d;render()}}).catch(()=>{});
   window.claude?.use?.('db').then(async d=>{
     if(!d)return;
     const to=setTimeout(()=>status('Хранилище не отвечает, данные на этом устройстве'),10000);
     try{const snap=await d.doc('plan/main').get();clearTimeout(to);
-      if(snap.exists){const v=JSON.parse(snap.data().json||'{}');const ym={y:S.y,m:S.m};load(v);Object.assign(S,ym);render()}
+      if(snap.exists){const v=JSON.parse(snap.data().json||'{}');const ym={y:S.y,m:S.m};load(v);Object.assign(S,ym);if(!$('dlg').open)render()}
       db=d;status('Данные сохраняются и видны на всех ваших устройствах');
     }catch(e){clearTimeout(to);status('Хранилище недоступно, данные на этом устройстве')}
   }).catch(()=>{});
