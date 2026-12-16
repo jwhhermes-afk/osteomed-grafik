@@ -105,6 +105,7 @@ table.g{border-collapse:separate;border-spacing:0;font-size:14px}
 .cal button em{font-style:normal;font-size:19px;font-family:Manrope,sans-serif;font-weight:800}
 .leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:10px}
 .leg i{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:6px}
+.fixd{border-top:1px solid light-dark(#f3c9bd,#4a2a20);padding-top:8px;margin-top:8px}.fixb{display:grid;gap:6px;margin-top:6px}.fixb button{text-align:left;display:grid;font-size:16px;min-height:52px;padding:6px 14px;background:var(--bg)}.fixb small{font-weight:400;color:var(--mut);font-size:14px}
 .danger{color:var(--acc);background:transparent;border-color:var(--acc);margin-top:28px}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:4}
 nav button{background:transparent;border:0;display:grid;justify-items:center;gap:2px;min-height:62px;font-size:13px;color:var(--mut);padding:4px 2px;border-radius:12px}
@@ -161,7 +162,7 @@ const LS='osteomed-grafik-v2';
 function seed(){
   const E=[['Светлана Сергеевна','reserve',[],'n'],['Карина','normal',[],'less'],['Марина','fixed',[1,3,5],'n'],['Татьяна','normal',[],'n'],['Василина','normal',[],'n'],['Иван','normal',[],'n']];
   return {y:nm.getFullYear(),m:nm.getMonth(),start:'08:00',end:'21:00',def:[1,3,3,3,3,3,2],need:{},maxRow:2,wk:4,
-    emps:E.map(([n,r,d,l])=>({id:uid(),name:n,role:r,days:d,load:l,min:'',max:'',off:{}})),sched:{},locks:{}};
+    emps:E.map(([n,r,d,l])=>({id:uid(),name:n,role:r,days:d,load:l,min:'',max:'',two:false,rowOn:r!=='reserve',row:2,off:{}})),sched:{},locks:{}};
 }
 let S=seed(),hist=[],db=null,saveT=null,dl=null;
 
@@ -220,14 +221,14 @@ function tryOnce(){
       let pick=null,ps=1e9;
       for(const e of E){
         if(e.role!=='normal'||lock(e)||e.off[k]===1||day.includes(e.id))continue;
-        if(streak[e.id]>=S.maxRow||rest[e.id].has(d))continue;
+        if(lim(e)&&streak[e.id]>=lim(e)||rest[e.id].has(d))continue;
         if(e.max!==''&&e.max!=null&&cnt[e.id]>=+e.max)continue;
         let sc=cnt[e.id]/W(e)*10+(e.off[k]===2?45:0)+(streak[e.id]>0?2:0)+Math.random()*6;
         if(e.min&&cnt[e.id]<+e.min)sc-=(+e.min-cnt[e.id])/(N-d+1)*60;
         if(sc<ps){ps=sc;pick=e}
       }
       if(!pick){
-        for(const e of E){if(e.role!=='reserve'||lock(e)||e.off[k]===1||day.includes(e.id))continue;const sc=cnt[e.id]+(e.off[k]===2?45:0);if(sc<ps){ps=sc;pick=e}}
+        for(const e of E){if(e.role!=='reserve'||lock(e)||e.off[k]===1||day.includes(e.id)||lim(e)&&streak[e.id]>=lim(e))continue;const sc=cnt[e.id]+(e.off[k]===2?45:0);if(sc<ps){ps=sc;pick=e}}
         if(pick){res++;cost+=600}
       }
       if(!pick){miss++;break}
@@ -260,7 +261,23 @@ function stats(){
   }
   return{st,miss,total};
 }
-function rowBreaks(){let n=0;S.emps.filter(e=>e.role==='normal').forEach(e=>{let s=0;for(let d=1;d<=dim();d++){s=works(d,e.id)?s+1:0;if(s===S.maxRow+1)n++}});return n}
+function rowBreaks(){let n=0;S.emps.filter(e=>e.role!=='fixed'&&lim(e)).forEach(e=>{let s=0;for(let d=1;d<=dim();d++){s=works(d,e.id)?s+1:0;if(s===lim(e)+1)n++}});return n}
+const lim=e=>e.role==='fixed'||e.rowOn===false?0:Math.max(1,+e.row||2);
+function runLen(e,d){let n=1;for(let x=d-1;x>=1&&works(x,e.id);x--)n++;for(let x=d+1;x<=dim()&&works(x,e.id);x++)n++;return n}
+/* почему человека нельзя поставить в день d (пустая строка — можно) */
+function why(e,d){
+  const k=K(d),R=[],c=stats().st[e.id].n;
+  if(e.off[k]===1)R.push('просила выходной');
+  if(e.role==='fixed'&&!e.days.includes(dow(d)))R.push('не её постоянный день');
+  if(lim(e)&&runLen(e,d)>lim(e))R.push(`будет ${runLen(e,d)} дн. подряд`);
+  if(e.max&&c>=+e.max)R.push(`уже ${c} смен из ${e.max}`);
+  if(e.two&&e.role==='normal'){const wk=weeks().find(w=>w.includes(d));if(wk&&wk.length>=2){let ok=false;for(let i=0;i<wk.length-1;i++){const a=wk[i],b=wk[i+1];if(a!==d&&b!==d&&!works(a,e.id)&&!works(b,e.id))ok=true}if(!ok)R.push('не будет 2 выходных подряд')}}
+  if(e.off[k]===2)R.push('просила выходной по возможности');
+  return R.join(', ');
+}
+function options(d){
+  return S.emps.filter(e=>!works(d,e.id)).map(e=>{const w=why(e,d);return{e,w,sc:(w?1:0)+(e.off[K(d)]===1?5:0)+(e.role==='reserve'?0.5:0)+w.split(',').length*(w?1:0)}}).sort((a,b)=>a.sc-b.sc);
+}
 function asText(){
   let t=`График администраторов, ${MON[S.m]} ${S.y} (${fmtT(S.start)}–${fmtT(S.end)})\n\n`;
   for(let d=1;d<=dim();d++){const m=missOn(d);t+=`${d} ${MONG[S.m]}, ${WD[dow(d)]}: ${staff(d).map(e=>e.name).join(', ')||'—'}${m?` (не хватает ${m})`:''}\n`}
@@ -340,7 +357,7 @@ const WDS=['воскресенье','понедельник','вторник','�
 function summary(e){
   if(e.role==='reserve')return 'Резерв: выходит, только если больше некому';
   if(e.role==='fixed')return 'Постоянно: '+(WDO.filter(w=>e.days.includes(w)).map(w=>WD[w]).join(', ')||'дни не выбраны');
-  const p=[`Не больше ${S.maxRow} дн. подряд`];
+  const p=[lim(e)?`Не больше ${lim(e)} дн. подряд`:'Без ограничения дней подряд'];
   if(e.load==='less')p.push('работает поменьше');if(e.load==='more')p.push('работает побольше');
   if(e.min)p.push(`минимум ${e.min} смен`);if(e.max)p.push(`максимум ${e.max} смен`);
   if(e.two)p.push('2 выходных подряд в неделю');
@@ -371,18 +388,25 @@ function vSched(){
   h+=`<button class="big" data-a="gen">${g?'Составить заново':'Составить график'}</button>`;
   if(!g)return h;
   // проблемы
-  const P=[];const N=dim();
-  const md=[];for(let d=1;d<=N;d++)if(missOn(d))md.push(d);
-  if(md.length)P.push(`Не хватает людей: <b>${md.map(d=>d+' '+MONG[S.m]).join(', ')}</b>. Нажмите на день и поставьте кого-нибудь вручную.`);
+  const P=[];const N=dim();  const md=[];for(let d=1;d<=N;d++)if(missOn(d))md.push(d);
   S.emps.forEach(e=>{if(st[e.id].bad)P.push(`${esc(e.name)} стоит в день, когда просила выходной: <b>${st[e.id].bad}</b>`)});
   S.emps.forEach(e=>{if(e.min&&st[e.id].n<+e.min)P.push(`${esc(e.name)}: всего <b>${st[e.id].n}</b> смен, а нужно не меньше ${e.min}`)});
   S.emps.forEach(e=>{if(e.max&&st[e.id].n>+e.max)P.push(`${esc(e.name)}: <b>${st[e.id].n}</b> смен, больше нормы ${e.max}`)});
   const tb=twoBreaks();if(tb)P.push(`Недель, где кому-то не досталось 2 выходных подряд: <b>${tb}</b>`);
-  const rb=rowBreaks();if(rb)P.push(`Кто-то работает больше ${S.maxRow} дней подряд: <b>${rb}</b> раз`);
+  const rb=rowBreaks();if(rb)P.push(`Кто-то работает больше разрешённого дней подряд: <b>${rb}</b> раз`);
   const askT=S.emps.reduce((a,e)=>a+st[e.id].ask,0),askO=S.emps.reduce((a,e)=>a+st[e.id].askOk,0);
   const RS=S.emps.filter(e=>e.role==='reserve'&&st[e.id].n).map(e=>`${esc(e.name)} закрывает ${st[e.id].n} дн., где больше некому`);
-  h+=P.length?`<div class="warn">${P.map(p=>`<p>${p}</p>`).join('')}</div>`:`<div class="ok">Все дни закрыты, правила соблюдены${askT?`, выходные «по возможности» учтены ${askO} из ${askT}`:''}.</div>`;
+  h+=P.length?`<div class="warn">${P.map(p=>`<p>${p}</p>`).join('')}</div>`:md.length?'':`<div class="ok">Все дни закрыты, правила соблюдены${askT?`, выходные «по возможности» учтены ${askO} из ${askT}`:''}.</div>`;
   if(RS.length)h+=`<p class="hint" style="margin:-4px 0 8px">${RS.join('. ')}.</p>`;
+  if(md.length){
+    h+=`<div class="warn"><p><b>Не удалось закрыть ${md.length} дн.</b> Программа не нашла, кого поставить, не нарушая правил. Выберите вариант:</p>`;
+    md.slice(0,6).forEach(d=>{const n=staff(d).length;
+      h+=`<div class="fixd"><p><b>${dayName(d)}</b>: стоит ${n} из ${needOn(d)}</p><div class="fixb">`+
+        options(d).slice(0,3).map(o=>`<button data-a="fix" data-v="${d}|${o.e.id}">Поставить: ${esc(o.e.name)}<small>${o.w?esc(o.w):'можно без нарушений'}</small></button>`).join('')+
+        `<button data-a="fixn" data-v="${d}">Оставить ${n} чел. в этот день</button></div></div>`});
+    if(md.length>6)h+=`<p>И ещё ${md.length-6} дн. — откройте их в списке ниже.</p>`;
+    h+=`<p class="hint">Если таких дней много, попробуйте в «Администраторах»: разрешить кому-то 3 дня подряд, снять «2 выходных подряд» или «не больше смен», и нажмите «Составить заново».</p></div>`;
+  }
   h+=`<div class="seg"><button data-a="gv" data-v="list" aria-pressed="${gv==='list'}">По дням</button><button data-a="gv" data-v="table" aria-pressed="${gv==='table'}">Таблица</button></div>`;
   if(gv==='list'){
     h+='<p class="hint" style="margin:0 0 8px">Нажмите на день, чтобы поменять, кто работает.</p><div class="dlist">';
@@ -424,8 +448,9 @@ function vAdmin(e){
       <div class="step"><span>Не меньше смен в месяц</span>${stepper('min',e.min,'нет')}</div>
       <div class="step"><span>Не больше смен в месяц</span>${stepper('max',e.max,'нет')}</div>
       <button class="sw" data-a="two" aria-pressed="${!!e.two}"><span class="tg"></span><span>Раз в неделю 2 выходных подряд<br><small class="hint">Неделя считается с ${WDG[S.wk??4]}</small></span></button>
-      <p class="hint">«нет» — не важно, программа решит сама.</p><p class="hint">Не больше ${S.maxRow} дней подряд — общее правило, меняется в «Дни клиники».</p></div>`;
+      <p class="hint">«нет» — не важно, программа решит сама.</p></div>`;
   }
+  if(e.role!=='fixed')h+=`<div class="box"><h3>Дни подряд</h3><button class="sw" data-a="rowOn" aria-pressed="${e.rowOn!==false}"><span class="tg"></span><span>Ограничить, сколько дней подряд можно работать</span></button>${e.rowOn!==false?`<div class="step"><span>Не больше дней подряд</span>${stepper('row',e.row||2)}</div>`:''}</div>`;
   h+='<button class="danger wide" data-a="del">Удалить администратора</button>';
   return h;
 }
@@ -448,8 +473,7 @@ function vDays(){
   h+='</div><p class="hint">«–» — клиника не работает.</p>';
   h+='<h2>Обычно по дням недели</h2><div class="box" style="margin-top:0">'+WDO.map(w=>`<div class="step"><span>${WDS[w][0].toUpperCase()+WDS[w].slice(1)}</span>${stepper('def'+w,S.def[w])}</div>`).join('')+'<p class="hint">Действует на все дни, кроме изменённых вручную.</p></div>';
   h+=`<h2>Общие правила</h2><div class="box" style="margin-top:0">
-    <div class="step"><span>Не больше дней подряд (обычный график)</span>${stepper('row',S.maxRow)}</div>
-    <p class="hint" style="margin-top:14px">Рабочая неделя начинается с:</p>
+    <p class="hint" style="margin-top:4px">Рабочая неделя начинается с:</p>
     <div class="wd">${WDO.map(w=>`<button data-a="wk" data-v="${w}" aria-pressed="${(S.wk??4)===w}">${WD[w]}</button>`).join('')}</div>
     <p class="hint" style="margin-top:14px">Часы работы клиники</p>
     <div style="display:flex;gap:8px;margin-top:6px"><input id="in_ts" data-in="ts" type="time" value="${esc(S.start)}"><input id="in_te" data-in="te" type="time" value="${esc(S.end)}"></div></div>`;
@@ -461,7 +485,7 @@ function dlg(title,sub,html,cls){$('dTitle').textContent=title;$('dSub').textCon
 function openDay(d){
   mode={t:'day',d};const k=K(d),n=needOn(d),a=staff(d);
   dlg(dayName(d),`Нужно ${n}, стоит ${a.length}. Нажмите на имя, чтобы поставить или убрать.`,
-    S.emps.map(e=>{const w=works(d,e.id),o=e.off[k];return `<button class="pick" data-v="t:${e.id}" aria-pressed="${w}"><span class="bx">${w?'✓':''}</span>${esc(e.name)}<small>${o===1?'просила выходной':o===2?'выходной по возм.':e.role==='reserve'?'резерв':''}</small></button>`}).join('')+
+    S.emps.map(e=>{const w=works(d,e.id),y=w?'':why(e,d);return `<button class="pick" data-v="t:${e.id}" aria-pressed="${w}"><span class="bx">${w?'✓':''}</span><span>${esc(e.name)}${y?`<br><small style="margin:0;color:var(--acc)">${esc(y)}</small>`:e.role==='reserve'&&!w?'<br><small style="margin:0">резерв</small>':''}</span></button>`}).join('')+
     `<div class="step"><span>Сколько нужно</span><span class="stp"><button data-v="n:-1" aria-label="Меньше">−</button><output>${n||'не раб.'}</output><button data-v="n:1" aria-label="Больше">+</button></span></div><button class="pri" data-v="x">Готово</button>`);
 }
 function openNeed(d){
@@ -497,7 +521,7 @@ $('view').addEventListener('click',async ev=>{
     case 'xls':doXls();break;
     case 'copy':doCopy();break;
     case 'open':go('admins',{t:'admin',id:v});break;
-    case 'add':{push();const n={id:uid(),name:'Новый администратор',role:'normal',days:[],load:'n',min:'',max:'',two:false,off:{}};S.emps.push(n);save();go('admins',{t:'admin',id:n.id});setTimeout(()=>{$('in_name')?.focus();$('in_name')?.select()},50);break}
+    case 'add':{push();const n={id:uid(),name:'Новый администратор',role:'normal',days:[],load:'n',min:'',max:'',two:false,rowOn:true,row:2,off:{}};S.emps.push(n);save();go('admins',{t:'admin',id:n.id});setTimeout(()=>{$('in_name')?.focus();$('in_name')?.select()},50);break}
     case 'acal':go('admins',{t:'acal',id:e.id});break;
     case 'back':go('admins',{t:'admin',id:e.id});break;
     case 'role':push();e.role=v;save();render();break;
@@ -509,7 +533,10 @@ $('view').addEventListener('click',async ev=>{
     case 'cm':calMode=+v;render();break;
     case 'mark':{push();const k=K(+v);if(calMode)e.off[k]=calMode;else delete e.off[k];save();render();break}
     case 'need':openNeed(+v);break;
-    case 'row':push();S.maxRow=Math.max(1,Math.min(14,S.maxRow+ +v));save();render();break;
+    case 'row':push();e.row=Math.max(1,Math.min(14,(+e.row||2)+ +v));save();render();break;
+    case 'rowOn':push();e.rowOn=e.rowOn===false;save();render();break;
+    case 'fix':{const[d,id]=v.split('|');push();const k=K(+d);(S.sched[k]||(S.sched[k]=[])).push(id);S.locks[k+'|'+id]='on';save();render();toast('Поставлено');break}
+    case 'fixn':{const d=+v;push();S.need[K(d)]=staff(d).length;save();render();toast('Сохранено');break}
     case 'wk':push();S.wk=+v;save();render();break;
     default:if(a.startsWith('def')){push();const w=+a.slice(3);S.def[w]=Math.max(0,Math.min(5,S.def[w]+ +v));save();render()}
   }
@@ -518,7 +545,7 @@ $('view').addEventListener('change',ev=>{
   const t=ev.target.dataset.in;if(!t)return;const e=cur(),val=ev.target.value;push();
   if(t==='name'){e.name=val.trim()||'Без имени'}
   else if(t==='min'||t==='max'){const n=Math.max(0,Math.min(31,Math.round(+val)||0));e[t]=n?String(n):''}
-  else if(t==='row'){S.maxRow=Math.max(1,Math.min(14,+val||2))}
+  else if(t==='row'){e.row=Math.max(1,Math.min(14,+val||2))}
   else if(t.startsWith('def')){S.def[+t.slice(3)]=Math.max(0,Math.min(5,+val||0))}
   else if(t==='ts'){S.start=val||'08:00'}else if(t==='te'){S.end=val||'21:00'}
   save();render();
@@ -541,7 +568,7 @@ async function doPdf(){
   $('calImg').src=c.toDataURL('image/png');
 }
 /* ---------- запуск ---------- */
-function load(d){if(d&&Array.isArray(d.emps)&&Array.isArray(d.def)){S=Object.assign(seed(),d);if(S.def.join()==='1,2,2,2,2,2,2')S.def=[1,3,3,3,3,3,2];S.emps.forEach(e=>{e.load??='n';e.min??='';e.max??='';e.two??=false;e.days??=[];e.off??={}})}}
+function load(d){if(d&&Array.isArray(d.emps)&&Array.isArray(d.def)){S=Object.assign(seed(),d);if(S.def.join()==='1,2,2,2,2,2,2')S.def=[1,3,3,3,3,3,2];S.emps.forEach(e=>{e.load??='n';e.min??='';e.max??='';e.two??=false;e.rowOn??=(e.role!=='reserve');e.row??=(S.maxRow||2);e.days??=[];e.off??={}})}}
 function start(data){
   if(data&&data.emps)load(data);
   else{try{const l=localStorage.getItem(LS);if(l)load(JSON.parse(l))}catch(e){}}
