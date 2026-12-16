@@ -68,7 +68,7 @@ table.g{border-collapse:separate;border-spacing:0;font-size:14px}
 .g thead th.we{color:var(--acc)}
 .g th.n{position:sticky;left:0;background:var(--bg);text-align:left;padding:0 10px;min-width:96px;max-width:130px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--line)}
 .g td{height:40px}
-.g td span{display:inline-block;width:26px;height:26px;border-radius:7px;background:var(--work);vertical-align:middle}
+.g td span{display:inline-block;width:26px;height:26px;border-radius:7px;background:var(--work);vertical-align:middle;font:800 14px/26px system-ui;color:#141824}
 .g td.fx span{background:var(--fix)}.g td.rs span{background:var(--res)}
 .g td.no{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--line) 5px 6px)}
 .load{display:grid;gap:8px}
@@ -193,7 +193,7 @@ const LS='osteomed-grafik-v2';
 function seed(){
   const E=[['Светлана Сергеевна','reserve',[],'n'],['Карина','normal',[],'less'],['Марина','fixed',[1,3,5],'n'],['Татьяна','normal',[],'n'],['Василина','normal',[],'n'],['Иван','normal',[],'n']];
   return {y:nm.getFullYear(),m:nm.getMonth(),start:'08:00',end:'21:00',def:[1,3,3,3,3,3,2],need:{},maxRow:2,wk:4,
-    emps:E.map(([n,r,d,l])=>({id:uid(),name:n,role:r,days:d,load:l,min:'',max:'',two:false,rowOn:r!=='reserve',row:2,off:{}})),sched:{},locks:{}};
+    emps:E.map(([n,r,d,l])=>({id:uid(),name:n,role:r,days:d,load:l,min:'',max:'',two:false,rowOn:r!=='reserve',row:2,off:{}})),sched:{},locks:{},keepLocks:true,carry:false,f2:{on:false,per:1},fl:{},flk:{}};
 }
 let S=seed(),hist=[],db=null,saveT=null,dl=null;
 
@@ -215,24 +215,63 @@ function save(){
 function status(t){$('status').textContent=t}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2800)}
 
+/* ---------- прошлый месяц и 2 этаж ---------- */
+const dayKey=d=>{const t=new Date(S.y,S.m,d);return key(t.getFullYear(),t.getMonth(),t.getDate())};
+const wasWork=(e,d)=>(S.sched[dayKey(d)]||[]).includes(e.id);
+const hasPrev=d=>!!S.sched[dayKey(d)];
+function prevStreak(e){if(!S.carry)return 0;let n=0;for(let d=0;d>-14&&wasWork(e,d);d--)n++;return n}
+function prevPair(e,wk){
+  if(!S.carry||wk[0]!==1)return false;
+  const back=(new Date(S.y,S.m,1).getDay()-(S.wk??4)+7)%7;
+  for(let d=1-back;d<0;d++)if(hasPrev(d)&&hasPrev(d+1)&&!wasWork(e,d)&&!wasWork(e,d+1))return true;
+  return false;
+}
+const f2el=e=>e.role!=='reserve'&&e.f2!==false;
+const floorOf=d=>S.f2?.on?(S.fl[K(d)]||[]).filter(id=>works(d,id)):[];
+const nm2=(e,d)=>floorOf(d).includes(e.id)?e.name+' 2':e.name;
+const f2n=e=>{let n=0;for(let d=1;d<=dim();d++)if(floorOf(d).includes(e.id))n++;return n};
+function assignFloor(){
+  if(!S.f2?.on)return;
+  const N=dim(),per=Math.max(1,S.f2.per||1),E=S.emps.filter(f2el);if(!E.length)return;
+  const wk={};E.forEach(e=>{wk[e.id]=0;for(let d=1;d<=N;d++)if(works(d,e.id))wk[e.id]++});
+  let best=null;
+  for(let t=0;t<200;t++){
+    const c={};E.forEach(e=>c[e.id]=0);const res={};let prev=[],pen=0;
+    for(let d=1;d<=N;d++){
+      const k=K(d),cand=E.filter(e=>works(d,e.id));
+      if(S.flk[k]){const man=(S.fl[k]||[]).filter(id=>cand.some(e=>e.id===id));res[k]=man;man.forEach(id=>c[id]++);prev=man;continue}
+      const sc=cand.map(e=>({e,s:(c[e.id]+1)/Math.max(1,wk[e.id])*10+(prev.includes(e.id)?4:0)+Math.random()*3})).sort((a,b)=>a.s-b.s);
+      const pick=sc.slice(0,Math.min(per,sc.length)).map(x=>x.e.id);
+      pick.forEach(id=>{c[id]++;if(prev.includes(id))pen+=0.05});res[k]=pick;prev=pick;
+    }
+    const r=E.filter(e=>wk[e.id]>0).map(e=>c[e.id]/wk[e.id]);
+    const cost=(r.length?Math.max(...r)-Math.min(...r):0)+pen;
+    if(!best||cost<best.cost)best={cost,res};
+  }
+  for(let d=1;d<=N;d++){const k=K(d);if(!S.flk[k])S.fl[k]=best.res[k]||[]}
+}
+
 /* ---------- составление графика ---------- */
 function generate(){
   if(!S.emps.length){toast('Добавьте администраторов');return}
+  push();
+  const pre=`${S.y}-${pad(S.m+1)}-`;
+  if(!S.keepLocks){[S.locks,S.flk].forEach(o=>Object.keys(o).forEach(k=>{if(k.startsWith(pre))delete o[k]}))}
   let best=null;
   for(let t=0;t<800;t++){const r=tryOnce();if(!best||r.cost<best.cost)best=r}
-  push();
   const N=dim();for(let d=1;d<=N;d++)S.sched[K(d)]=best.sched[K(d)];
+  assignFloor();
   save();render();
   const msg=[];if(best.miss)msg.push(`не закрыто мест: ${best.miss}`);if(best.res)msg.push(`резерв выходит ${best.res} дн.`);
   toast(msg.length?'Готово, '+msg.join(', '):'График составлен');
 }
 function tryOnce(){
   const N=dim(),E=S.emps,cnt={},streak={},sched={},rest={};let cost=0,miss=0,res=0;
-  E.forEach(e=>{cnt[e.id]=0;streak[e.id]=0;rest[e.id]=new Set()});
+  E.forEach(e=>{cnt[e.id]=0;streak[e.id]=prevStreak(e);rest[e.id]=new Set()});
   // правило «2 выходных подряд раз в неделю»: заранее выбираем пару дней
   E.filter(e=>e.two&&e.role==='normal').forEach(e=>{
     weeks().forEach(wk=>{
-      if(wk.length<2)return;
+      if(wk.length<2||prevPair(e,wk))return;
       const free=d=>e.off[K(d)]===1||needOn(d)===0;
       for(let i=0;i<wk.length-1;i++)if(free(wk[i])&&free(wk[i+1]))return;
       let bp=null,bs=1e9;
@@ -281,8 +320,8 @@ function tryOnce(){
   // выравнивание: переносим смены от тех, у кого их «слишком много» с учётом нагрузки, к тем, у кого мало
   {
     const inD=(id,d)=>(sched[K(d)]||[]).includes(id);
-    const runOk=(e,d)=>{if(!lim(e))return true;let n=1;for(let x=d-1;x>=1&&inD(e.id,x);x--)n++;for(let x=d+1;x<=N&&inD(e.id,x);x++)n++;return n<=lim(e)};
-    const twoOk=(e,d)=>{if(!e.two||e.role!=='normal')return true;const wk=weeks().find(w=>w.includes(d));if(!wk||wk.length<2)return true;for(let i=0;i<wk.length-1;i++){const a2=wk[i],b2=wk[i+1];if(a2!==d&&b2!==d&&!inD(e.id,a2)&&!inD(e.id,b2))return true}return false};
+    const runOk=(e,d)=>{if(!lim(e))return true;let n=1,x=d-1;for(;x>=1&&inD(e.id,x);x--)n++;if(x===0)n+=prevStreak(e);for(let x=d+1;x<=N&&inD(e.id,x);x++)n++;return n<=lim(e)};
+    const twoOk=(e,d)=>{if(!e.two||e.role!=='normal')return true;const wk=weeks().find(w=>w.includes(d));if(!wk||wk.length<2||prevPair(e,wk))return true;for(let i=0;i<wk.length-1;i++){const a2=wk[i],b2=wk[i+1];if(a2!==d&&b2!==d&&!inD(e.id,a2)&&!inD(e.id,b2))return true}return false};
     const NM=E.filter(e=>e.role==='normal');
     for(let it=0;it<80&&NM.length>1;it++){
       const r=e=>cnt[e.id]/W(e),sorted=NM.slice().sort((x,y)=>r(y)-r(x));
@@ -306,7 +345,7 @@ function tryOnce(){
   const c=E.filter(e=>e.role==='normal').map(e=>cnt[e.id]/W(e));
   if(c.length)cost+=(Math.max(...c)-Math.min(...c))*120;
   E.forEach(e=>{if(e.min&&cnt[e.id]<+e.min)cost+=(+e.min-cnt[e.id])*3000});
-  E.filter(e=>e.two&&e.role==='normal').forEach(e=>weeks().forEach(wk=>{if(wk.length<2)return;const w=x=>(sched[K(x)]||[]).includes(e.id);let ok=false;for(let i=0;i<wk.length-1;i++)if(!w(wk[i])&&!w(wk[i+1]))ok=true;if(!ok)cost+=2500}));
+  E.filter(e=>e.two&&e.role==='normal').forEach(e=>weeks().forEach(wk=>{if(wk.length<2||prevPair(e,wk))return;const w=x=>(sched[K(x)]||[]).includes(e.id);let ok=false;for(let i=0;i<wk.length-1;i++)if(!w(wk[i])&&!w(wk[i+1]))ok=true;if(!ok)cost+=2500}));
   // «поменьше»: заметно меньше, чем у остальных с обычной нагрузкой
   const base=E.filter(e=>e.role==='normal'&&W(e)===1).map(e=>cnt[e.id]),avg=base.length?base.reduce((a,b)=>a+b,0)/base.length:0;
   E.forEach(e=>{if(e.role==='normal'&&W(e)<1&&avg){const over=cnt[e.id]-avg*0.75;if(over>0)cost+=over*250}});
@@ -316,7 +355,7 @@ function tryOnce(){
 
 /* ---------- подсчёты ---------- */
 function weeks(){const N=dim(),r=[];let c=[];const end=((S.wk??4)+6)%7;for(let d=1;d<=N;d++){c.push(d);if(dow(d)===end||d===N){r.push(c);c=[]}}return r}
-function twoBreaks(){let n=0;S.emps.filter(e=>e.two&&e.role==='normal').forEach(e=>weeks().forEach(wk=>{if(wk.length<2)return;let ok=false;for(let i=0;i<wk.length-1;i++)if(!works(wk[i],e.id)&&!works(wk[i+1],e.id))ok=true;if(!ok)n++}));return n}
+function twoBreaks(){let n=0;S.emps.filter(e=>e.two&&e.role==='normal').forEach(e=>weeks().forEach(wk=>{if(wk.length<2||prevPair(e,wk))return;let ok=false;for(let i=0;i<wk.length-1;i++)if(!works(wk[i],e.id)&&!works(wk[i+1],e.id))ok=true;if(!ok)n++}));return n}
 const has=()=>Object.keys(S.sched).some(k=>k.startsWith(`${S.y}-${pad(S.m+1)}-`));
 const works=(d,id)=>(S.sched[K(d)]||[]).includes(id);
 const staff=d=>(S.sched[K(d)]||[]).map(empById).filter(Boolean);
@@ -330,9 +369,9 @@ function stats(){
   }
   return{st,miss,total};
 }
-function rowBreaks(){let n=0;S.emps.filter(e=>e.role!=='fixed'&&lim(e)).forEach(e=>{let s=0;for(let d=1;d<=dim();d++){s=works(d,e.id)?s+1:0;if(s===lim(e)+1)n++}});return n}
+function rowBreaks(){let n=0;S.emps.filter(e=>e.role!=='fixed'&&lim(e)).forEach(e=>{let s=prevStreak(e);for(let d=1;d<=dim();d++){s=works(d,e.id)?s+1:0;if(s===lim(e)+1)n++}});return n}
 const lim=e=>e.role==='fixed'||e.rowOn===false?0:Math.max(1,+e.row||2);
-function runLen(e,d){let n=1;for(let x=d-1;x>=1&&works(x,e.id);x--)n++;for(let x=d+1;x<=dim()&&works(x,e.id);x++)n++;return n}
+function runLen(e,d){let n=1,x=d-1;for(;x>=1&&works(x,e.id);x--)n++;if(x===0)n+=prevStreak(e);for(let x=d+1;x<=dim()&&works(x,e.id);x++)n++;return n}
 /* почему человека нельзя поставить в день d (пустая строка — можно) */
 function why(e,d){
   const k=K(d),R=[],c=stats().st[e.id].n;
@@ -349,7 +388,7 @@ function options(d){
 }
 function asText(){
   let t=`График администраторов, ${MON[S.m]} ${S.y} (${fmtT(S.start)}–${fmtT(S.end)})\n\n`;
-  for(let d=1;d<=dim();d++){const m=missOn(d);t+=`${d} ${MONG[S.m]}, ${WD[dow(d)]}: ${staff(d).map(e=>e.name).join(', ')||'—'}${m?` (не хватает ${m})`:''}\n`}
+  for(let d=1;d<=dim();d++){const m=missOn(d);t+=`${d} ${MONG[S.m]}, ${WD[dow(d)]}: ${staff(d).map(e=>nm2(e,d)).join(', ')||'—'}${m?` (не хватает ${m})`:''}\n`}
   return t;
 }
 function xlsx(){
@@ -357,12 +396,12 @@ function xlsx(){
   const head=['Администратор'];for(let d=1;d<=N;d++)head.push(`${d} ${WD[dow(d)]}`);head.push('Дней');
   const need=['Нужно'];for(let d=1;d<=N;d++)need.push(needOn(d));
   const rows=[[`График администраторов «Остеомед», ${MON[S.m]} ${S.y}, ${fmtT(S.start)}–${fmtT(S.end)}`],[],head,need];
-  S.emps.forEach(e=>{const r=[e.name];for(let d=1;d<=N;d++)r.push(works(d,e.id)?'Р':(e.off[K(d)]===1?'в':''));r.push(st[e.id].n);rows.push(r)});
-  const ms=['Не хватает'];for(let d=1;d<=N;d++)ms.push(missOn(d)||'');rows.push(ms,[],['Р — работает, в — выходной по просьбе']);
+  S.emps.forEach(e=>{const r=[e.name];for(let d=1;d<=N;d++)r.push(works(d,e.id)?(floorOf(d).includes(e.id)?'Р2':'Р'):(e.off[K(d)]===1?'в':''));r.push(st[e.id].n);rows.push(r)});
+  const ms=['Не хватает'];for(let d=1;d<=N;d++)ms.push(missOn(d)||'');rows.push(ms,[],['Р — работает, Р2 — работает на 2 этаже, в — выходной по просьбе']);
   const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:20},...Array(N).fill({wch:5}),{wch:6}];
   XLSX.utils.book_append_sheet(wb,ws,'График');
   const r2=[['Дата','День','Нужно','Администраторы']];
-  for(let d=1;d<=N;d++)r2.push([`${pad(d)}.${pad(S.m+1)}.${S.y}`,WD[dow(d)],needOn(d),staff(d).map(e=>e.name).join(', ')]);
+  for(let d=1;d<=N;d++)r2.push([`${pad(d)}.${pad(S.m+1)}.${S.y}`,WD[dow(d)],needOn(d),staff(d).map(e=>nm2(e,d)).join(', ')]);
   const ws2=XLSX.utils.aoa_to_sheet(r2);ws2['!cols']=[{wch:12},{wch:5},{wch:7},{wch:44}];
   XLSX.utils.book_append_sheet(wb,ws2,'По дням');
   return XLSX.write(wb,{bookType:'xlsx',type:'array'});
@@ -389,7 +428,7 @@ async function calCanvas(){
     x.fillStyle=YEL;x.fillRect(X,Y,cw,db);
     x.fillStyle='#fff';x.fillRect(X,Y+db,cw,ch);
     x.fillStyle='#000';x.font=F(800,52);x.textAlign='right';x.fillText(`${d} ${['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'][S.m]}`,X+cw-20,Y+12);x.textAlign='left';
-    const lines=closed?['не работаем']:a.map(e=>e.name);if(ms)lines.push(`не хватает ${ms}`);
+    const lines=closed?['не работаем']:a.map(e=>nm2(e,d));if(ms)lines.push(`не хватает ${ms}`);
     const fs=FS;x.font=F(600,fs);
     lines.forEach((t,i)=>{x.fillStyle=t.startsWith('не хватает')?'#c00':closed?'#777':'#000';
       let q=t;while(x.measureText(q).width>cw-40&&q.length>3)q=q.slice(0,-2)+'…';x.fillText(q,X+20,Y+db+18+i*fs*1.25)});
@@ -493,19 +532,20 @@ function vSched(){
   if(gv==='list'){
     h+='<p class="hint" style="margin:0 0 8px">Нажмите на день, чтобы поменять, кто работает.</p><div class="dlist">';
     for(let d=1;d<=N;d++){const a=staff(d),m=missOn(d),w=dow(d);
-      h+=`<button class="dl ${w===0||w===6?'we':''}" data-a="day" data-v="${d}"><span class="dn">${d}<small>${WD[w]}</small></span><span class="who">${needOn(d)===0&&!a.length?'<span class="chip z">не работаем</span>':a.map(e=>`<span class="${chipCls(e)}">${esc(e.name)}</span>`).join('')}${m?`<span class="chip x">не хватает ${m}</span>`:''}</span></button>`}
+      h+=`<button class="dl ${w===0||w===6?'we':''}" data-a="day" data-v="${d}"><span class="dn">${d}<small>${WD[w]}</small></span><span class="who">${needOn(d)===0&&!a.length?'<span class="chip z">не работаем</span>':a.map(e=>`<span class="${chipCls(e)}">${esc(e.name)}${floorOf(d).includes(e.id)?' <b style="color:var(--acc)">2 эт.</b>':''}</span>`).join('')}${m?`<span class="chip x">не хватает ${m}</span>`:''}</span></button>`}
     h+='</div>';
   }else{
     h+='<div class="scroll"><table class="g"><thead><tr><th class="n">Имя</th>';
     for(let d=1;d<=N;d++){const w=dow(d);h+=`<th class="${w===0||w===6?'we':''}" data-a="day" data-v="${d}" style="cursor:pointer">${d}<br>${WD[w]}</th>`}
     h+='<th>Дней</th></tr></thead><tbody>';
-    S.emps.forEach(e=>{h+=`<tr><th class="n">${esc(e.name)}</th>`;for(let d=1;d<=N;d++){const w=works(d,e.id);h+=`<td data-a="day" data-v="${d}" style="cursor:pointer" class="${e.role==='fixed'?'fx':e.role==='reserve'?'rs':''} ${e.off[K(d)]===1?'no':''}">${w?'<span></span>':''}</td>`}h+=`<td><b>${st[e.id].n}</b></td></tr>`});
+    S.emps.forEach(e=>{h+=`<tr><th class="n">${esc(e.name)}</th>`;for(let d=1;d<=N;d++){const w=works(d,e.id);h+=`<td data-a="day" data-v="${d}" style="cursor:pointer" class="${e.role==='fixed'?'fx':e.role==='reserve'?'rs':''} ${e.off[K(d)]===1?'no':''}">${w?`<span>${floorOf(d).includes(e.id)?'2':''}</span>`:''}</td>`}h+=`<td><b>${st[e.id].n}</b></td></tr>`});
     h+='</tbody></table></div><p class="hint">Заштрихованы дни, когда человек просил выходной. Нажмите на любой день, чтобы поменять, кто работает.</p>';
   }
+  h+=`<div class="btns"><button data-a="pinAll">Закрепить весь график</button><button data-a="unpin">Открепить всё</button>${S.f2?.on?'<button data-a="refl">Перераспределить 2 этаж</button>':''}</div><p class="hint">Закреплённые дни не меняются при «Составить заново»${S.keepLocks?'':' (сейчас эта функция выключена в «Днях клиники»)'}.</p>`;
   h+=`<h2>Сохранить или отправить</h2><div class="btns"><button class="pri" data-a="pdf">PDF для печати</button>${canSave()?'<button data-a="xls">Excel</button>':''}<button data-a="copy">Копировать текстом</button></div>`;
   if(hist.length)h+=`<div class="btns"><button data-a="undo">Отменить последнее действие</button></div>`;
   const mx=Math.max(1,...S.emps.map(e=>st[e.id].n));
-  h+='<h2>Сколько дней у каждого</h2><div class="load">'+S.emps.map(e=>`<div><span>${esc(e.name)}</span><span class="t"><i style="width:${st[e.id].n/mx*100}%;background:${e.role==='normal'?'var(--main)':roleCol(e)}"></i></span><span>${st[e.id].n} дн.</span></div>`).join('')+'</div>';
+  h+='<h2>Сколько дней у каждого</h2><div class="load">'+S.emps.map(e=>`<div><span>${esc(e.name)}</span><span class="t"><i style="width:${st[e.id].n/mx*100}%;background:${e.role==='normal'?'var(--main)':roleCol(e)}"></i></span><span>${st[e.id].n} дн.${S.f2?.on&&f2n(e)?` · 2 эт. ${f2n(e)}`:''}</span></div>`).join('')+'</div>';
   return h;
 }
 
@@ -538,7 +578,7 @@ function vAdmin(e){
       <button class="sw" data-a="two" aria-pressed="${!!e.two}"><span class="tg"></span><span>Раз в неделю 2 выходных подряд<br><small class="hint">Неделя считается с ${WDG[S.wk??4]}</small></span></button>
       <p class="hint">«нет» — не важно, программа решит сама.</p></div>`;
   }
-  if(e.role!=='fixed')h+=`<div class="box"><h3>Дни подряд</h3><button class="sw" data-a="rowOn" aria-pressed="${e.rowOn!==false}"><span class="tg"></span><span>Ограничить, сколько дней подряд можно работать</span></button>${e.rowOn!==false?`<div class="step"><span>Не больше дней подряд</span>${stepper('row',e.row||2)}</div>`:''}</div>`;
+  if(e.role!=='fixed')h+=(S.f2?.on&&e.role!=='reserve'?`<div class="box"><h3>2 этаж</h3><button class="sw" data-a="f2e" aria-pressed="${e.f2!==false}"><span class="tg"></span><span>Может работать на 2 этаже</span></button></div>`:'')+`<div class="box"><h3>Дни подряд</h3><button class="sw" data-a="rowOn" aria-pressed="${e.rowOn!==false}"><span class="tg"></span><span>Ограничить, сколько дней подряд можно работать</span></button>${e.rowOn!==false?`<div class="step"><span>Не больше дней подряд</span>${stepper('row',e.row||2)}</div>`:''}</div>`;
   h+='<button class="danger wide" data-a="del">Удалить администратора</button>';
   return h;
 }
@@ -566,6 +606,11 @@ function vDays(){
     <div class="wd">${WDO.map(w=>`<button data-a="wk" data-v="${w}" aria-pressed="${(S.wk??4)===w}">${WD[w]}</button>`).join('')}</div>
     <p class="hint" style="margin-top:14px">Часы работы клиники</p>
     <div style="display:flex;gap:8px;margin-top:6px"><input id="in_ts" data-in="ts" type="time" value="${esc(S.start)}"><input id="in_te" data-in="te" type="time" value="${esc(S.end)}"></div></div>`;
+  h+=`<h2>Дополнительно</h2><div class="box" style="margin-top:0">
+    <button class="sw" data-a="keepLocks" aria-pressed="${!!S.keepLocks}"><span class="tg"></span><span>Не стирать ручные правки при «Составить заново»<br><small class="hint">Что вы поставили или убрали вручную, останется на месте</small></span></button>
+    <button class="sw" data-a="carry" aria-pressed="${!!S.carry}"><span class="tg"></span><span>Учитывать прошлый месяц<br><small class="hint">«Не больше N дней подряд» и «2 выходных подряд» работают через стык месяцев, если прошлый месяц составлен здесь</small></span></button>
+    <button class="sw" data-a="f2" aria-pressed="${!!S.f2.on}"><span class="tg"></span><span>Второй этаж<br><small class="hint">Каждый день программа случайно, но поровну назначает, кто на 2 этаже. Можно поменять вручную в дне</small></span></button>
+    ${S.f2.on?`<div class="step"><span>Сколько человек на 2 этаже</span>${stepper('f2per',S.f2.per||1)}</div>`:''}</div>`;
   if(WIDE())h+='</div></div>';
   if(BUILD)h+=`<p class="hint" style="text-align:center;margin-top:24px">Версия программы от ${buildLabel()}${NATIVE?'. Обновляется сама при запуске, если есть интернет.':''}</p>`;
   if(canSave())h+=`<h2>Копия данных</h2><div class="box" style="margin-top:0"><p class="hint" style="margin:0">Все администраторы, правила и графики в одном файле. Пригодится, чтобы перенести данные на другой телефон или не потерять их.</p><div class="btns"><button data-a="backup">Сохранить копию</button><button data-a="restore">Загрузить копию</button></div></div>`;
@@ -578,7 +623,7 @@ function openDay(d){
   mode={t:'day',d};const k=K(d),n=needOn(d),a=staff(d);
   dlg(dayName(d),`Нужно ${n}, стоит ${a.length}. Нажмите на имя, чтобы поставить или убрать.`,
     S.emps.map(e=>{const w=works(d,e.id),y=w?'':why(e,d);return `<button class="pick" data-v="t:${e.id}" aria-pressed="${w}"><span class="bx">${w?'✓':''}</span><span>${esc(e.name)}${y?`<br><small style="margin:0;color:var(--acc)">${esc(y)}</small>`:e.role==='reserve'&&!w?'<br><small style="margin:0">резерв</small>':''}</span></button>`}).join('')+
-    `<div class="step"><span>Сколько нужно</span><span class="stp"><button data-v="n:-1" aria-label="Меньше">−</button><output>${n||'не раб.'}</output><button data-v="n:1" aria-label="Больше">+</button></span></div><button class="pri" data-v="x">Готово</button>`);
+    `${S.f2?.on&&a.some(f2el)?`<p class="hint" style="grid-column:1/-1;margin:8px 0 0">Кто на 2 этаже:</p>`+a.filter(f2el).map(e=>`<button class="pick" data-v="f:${e.id}" aria-pressed="${floorOf(d).includes(e.id)}"><span class="bx">${floorOf(d).includes(e.id)?'✓':''}</span><span>${esc(e.name)}</span></button>`).join(''):''}<div class="step"><span>Сколько нужно</span><span class="stp"><button data-v="n:-1" aria-label="Меньше">−</button><output>${n||'не раб.'}</output><button data-v="n:1" aria-label="Больше">+</button></span></div><button class="pri" data-v="x">Готово</button>`);
 }
 function openNeed(d){
   mode={t:'need',d};const n=needOn(d);
@@ -591,7 +636,8 @@ $('dOpts').addEventListener('click',ev=>{
   if(mode.t==='del'){if(v==='yes'){push();S.emps=S.emps.filter(e=>e.id!==mode.id);save();$('dlg').close();toast('Удалено. Можно отменить на вкладке «График».');go('admins')}return}
   if(mode.t==='day'){
     const d=mode.d,k=K(d);push();
-    if(v.startsWith('t:')){const id=v.slice(2),day=S.sched[k]||(S.sched[k]=[]),i=day.indexOf(id);if(i<0){day.push(id);S.locks[k+'|'+id]='on'}else{day.splice(i,1);S.locks[k+'|'+id]='off'}}
+    if(v.startsWith('t:')){const id=v.slice(2),day=S.sched[k]||(S.sched[k]=[]),i=day.indexOf(id);if(i<0){day.push(id);S.locks[k+'|'+id]='on'}else{day.splice(i,1);S.locks[k+'|'+id]='off';if(S.fl[k])S.fl[k]=S.fl[k].filter(x=>x!==id)}}
+    else if(v.startsWith('f:')){const id=v.slice(2),f=S.fl[k]||(S.fl[k]=[]),i=f.indexOf(id);if(i<0)f.push(id);else f.splice(i,1);S.flk[k]=1}
     else if(v.startsWith('n:')){const n=Math.max(0,Math.min(5,needOn(d)+ +v.slice(2)));if(n===S.def[dow(d)])delete S.need[k];else S.need[k]=n}
     save();render();openDay(d);return;
   }
@@ -632,6 +678,14 @@ $('view').addEventListener('click',async ev=>{
     case 'rowOn':push();e.rowOn=e.rowOn===false;save();render();break;
     case 'fix':{const[d,id]=v.split('|');push();const k=K(+d);(S.sched[k]||(S.sched[k]=[])).push(id);S.locks[k+'|'+id]='on';save();render();toast('Поставлено');break}
     case 'fixn':{const d=+v;push();S.need[K(d)]=staff(d).length;save();render();toast('Сохранено');break}
+    case 'keepLocks':push();S.keepLocks=!S.keepLocks;save();render();break;
+    case 'carry':push();S.carry=!S.carry;save();render();break;
+    case 'f2':push();S.f2.on=!S.f2.on;if(S.f2.on&&has())assignFloor();save();render();break;
+    case 'f2per':push();S.f2.per=Math.max(1,Math.min(3,(S.f2.per||1)+ +v));assignFloor();save();render();break;
+    case 'f2e':push();e.f2=e.f2===false;save();render();break;
+    case 'refl':{push();const pre=`${S.y}-${pad(S.m+1)}-`;Object.keys(S.flk).forEach(k=>{if(k.startsWith(pre))delete S.flk[k]});assignFloor();save();render();toast('2 этаж распределён заново');break}
+    case 'pinAll':{push();for(let d=1;d<=dim();d++){const k=K(d);(S.sched[k]||[]).forEach(id=>{if(!S.locks[k+'|'+id])S.locks[k+'|'+id]='on'})}save();render();toast('Весь график закреплён');break}
+    case 'unpin':{push();const pre=`${S.y}-${pad(S.m+1)}-`;Object.keys(S.locks).forEach(k=>{if(k.startsWith(pre))delete S.locks[k]});save();render();toast('Закрепление снято');break}
     case 'wk':push();S.wk=+v;save();render();break;
     default:if(a.startsWith('def')){push();const w=+a.slice(3);S.def[w]=Math.max(0,Math.min(5,S.def[w]+ +v));save();render()}
   }
@@ -640,6 +694,7 @@ $('view').addEventListener('change',ev=>{
   const t=ev.target.dataset.in;if(!t)return;const e=cur(),val=ev.target.value;push();
   if(t==='name'){e.name=val.trim()||'Без имени'}
   else if(t==='min'||t==='max'){const n=Math.max(0,Math.min(31,Math.round(+val)||0));e[t]=n?String(n):''}
+  else if(t==='f2per'){S.f2.per=Math.max(1,Math.min(3,Math.round(+val)||1));assignFloor()}
   else if(t==='row'){e.row=Math.max(1,Math.min(14,+val||2))}
   else if(t.startsWith('def')){S.def[+t.slice(3)]=Math.max(0,Math.min(5,+val||0))}
   else if(t==='ts'){S.start=val||'08:00'}else if(t==='te'){S.end=val||'21:00'}
