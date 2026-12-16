@@ -201,7 +201,7 @@ const dim=()=>new Date(S.y,S.m+1,0).getDate();
 const dow=d=>new Date(S.y,S.m,d).getDay();
 const K=d=>key(S.y,S.m,d);
 const empById=id=>S.emps.find(e=>e.id===id);
-const W=e=>e.load==='less'?0.65:e.load==='more'?1.35:1;
+const W=e=>e.load==='less'?0.7:e.load==='more'?1.3:1;
 const needOn=d=>S.need[K(d)]??S.def[dow(d)];
 const hours=()=>{const[a,b]=S.start.split(':').map(Number),[c,e]=S.end.split(':').map(Number);return Math.round((c*60+e-a*60-b)/6)/10};
 const fmtT=t=>t.replace(/^0/,'');
@@ -277,6 +277,31 @@ function tryOnce(){
     day.forEach(id=>cnt[id]++);
     E.forEach(e=>{streak[e.id]=day.includes(e.id)?streak[e.id]+1:0});
     sched[k]=day;
+  }
+  // выравнивание: переносим смены от тех, у кого их «слишком много» с учётом нагрузки, к тем, у кого мало
+  {
+    const inD=(id,d)=>(sched[K(d)]||[]).includes(id);
+    const runOk=(e,d)=>{if(!lim(e))return true;let n=1;for(let x=d-1;x>=1&&inD(e.id,x);x--)n++;for(let x=d+1;x<=N&&inD(e.id,x);x++)n++;return n<=lim(e)};
+    const twoOk=(e,d)=>{if(!e.two||e.role!=='normal')return true;const wk=weeks().find(w=>w.includes(d));if(!wk||wk.length<2)return true;for(let i=0;i<wk.length-1;i++){const a2=wk[i],b2=wk[i+1];if(a2!==d&&b2!==d&&!inD(e.id,a2)&&!inD(e.id,b2))return true}return false};
+    const NM=E.filter(e=>e.role==='normal');
+    for(let it=0;it<80&&NM.length>1;it++){
+      const r=e=>cnt[e.id]/W(e),sorted=NM.slice().sort((x,y)=>r(y)-r(x));
+      let moved=false;
+      for(const hi of sorted){ if(moved)break;
+        for(const lo of sorted.slice().reverse()){ if(lo===hi||moved)continue;
+          if(!(r(hi)-r(lo)>=1/Math.min(W(hi),W(lo))+0.01))continue;
+          if(hi.min&&cnt[hi.id]-1<+hi.min)continue;
+          if(lo.max&&cnt[lo.id]+1>+lo.max)continue;
+          for(let d=1;d<=N;d++){
+            const k=K(d);
+            if(!inD(hi.id,d)||inD(lo.id,d)||S.locks[k+'|'+hi.id]||S.locks[k+'|'+lo.id]||lo.off[k]===1)continue;
+            if(!runOk(lo,d)||!twoOk(lo,d))continue;
+            sched[k]=sched[k].filter(x=>x!==hi.id).concat(lo.id);cnt[hi.id]--;cnt[lo.id]++;moved=true;break;
+          }
+        }
+      }
+      if(!moved)break;
+    }
   }
   const c=E.filter(e=>e.role==='normal').map(e=>cnt[e.id]/W(e));
   if(c.length)cost+=(Math.max(...c)-Math.min(...c))*120;
@@ -507,6 +532,7 @@ function vAdmin(e){
     h+=`<div class="box"><h3>Правила</h3>
       <p class="hint" style="margin:0">Нагрузка</p>
       <div class="seg" style="margin:6px 0 4px">${[['less','Поменьше'],['n','Как у всех'],['more','Побольше']].map(([k,t])=>`<button data-a="load" data-v="${k}" aria-pressed="${(e.load||'n')===k}">${t}</button>`).join('')}</div>
+      ${e.load==='more'&&e.two?'<p class="hint" style="color:var(--acc);margin:6px 0 0">Внимание: при включённом «2 выходных подряд» и «не больше 2 дней подряд» больше 17–18 смен в месяц получить нельзя. Чтобы смен было больше, выключите «2 выходных подряд».</p>':''}
       <div class="step"><span>Не меньше смен в месяц</span>${stepper('min',e.min,'нет')}</div>
       <div class="step"><span>Не больше смен в месяц</span>${stepper('max',e.max,'нет')}</div>
       <button class="sw" data-a="two" aria-pressed="${!!e.two}"><span class="tg"></span><span>Раз в неделю 2 выходных подряд<br><small class="hint">Неделя считается с ${WDG[S.wk??4]}</small></span></button>
