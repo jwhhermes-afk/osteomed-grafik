@@ -157,10 +157,21 @@ dialog h3{font-size:20px}
  .cal button{min-height:56px}
  .load{max-width:640px}
 }
+
+.hp{border:1px solid var(--line);border-radius:14px;background:var(--bg,#fff);padding:10px;position:relative;overflow:hidden;min-height:150px}
+.hp .r{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;margin:5px 0;font-size:15px;position:relative}
+.hp .r.t{outline:3px solid var(--main);animation:hpr 1.6s infinite}
+.hp .r b{margin-left:auto;font-size:13px;opacity:.6}
+.hp .nv{display:flex;gap:6px;margin-top:8px}.hp .nv span{flex:1;text-align:center;padding:7px 0;border-radius:9px;background:var(--work);font-size:13px}.hp .nv span.t{outline:3px solid var(--main);animation:hpr 1.6s infinite}
+.hp .dn{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.hp .dn i{font-style:normal;text-align:center;padding:8px 0;border-radius:7px;background:var(--work);font-size:13px}.hp .dn i.t{outline:3px solid var(--main);animation:hpr 1.6s infinite;background:var(--main);color:#fff}
+.hp .fg{position:absolute;font-size:30px;right:18px;bottom:6px;animation:hpf 1.6s infinite;pointer-events:none}
+@keyframes hpr{0%,100%{outline-color:transparent}50%{outline-color:var(--main)}}
+@keyframes hpf{0%,100%{transform:translate(18px,14px) scale(1)}50%{transform:translate(0,0) scale(.9)}}
+.hdots{display:flex;gap:6px;justify-content:center;margin:6px 0}.hdots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.hdots i.on{background:var(--main)}
 </style>
 </head>
 <body>
-<div class="top"><button id="back" hidden aria-label="Назад">‹</button><img id="logo" src="logo.png" alt="Остеомед"><h1 id="ttl">График</h1><button id="theme" aria-label="Тёмная или светлая тема"></button></div>
+<div class="top"><button id="back" hidden aria-label="Назад">‹</button><img id="logo" src="logo.png" alt="Остеомед"><h1 id="ttl">График</h1><button id="help" aria-label="Как пользоваться" style="font-weight:800;font-size:20px">?</button><button id="theme" aria-label="Тёмная или светлая тема"></button></div>
 <main id="view"></main>
 <p class="status" id="status" style="text-align:center;padding:0 16px"></p>
 <nav>
@@ -634,6 +645,7 @@ function openNeed(d){
 $('dlg').addEventListener('close',()=>{if(mode?.t==='file'&&!mode.done){mode.done=true;mode.res('no')}});
 $('dOpts').addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b||!mode)return;const v=b.dataset.v;
+  if(mode.t==='help'&&v!=='x'){openHelp(helpI+(v==='hn'?1:-1));return}
   if(mode.t==='file'){
     const m=mode;m.done=true;$('dlg').close();const C=window.Capacitor.Plugins;
     (async()=>{try{
@@ -782,6 +794,27 @@ const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='d
 function paintTheme(){$('theme').innerHTML=isDark()?SUN:MOON;$('theme').setAttribute('aria-label',isDark()?'Светлая тема':'Тёмная тема');document.querySelector('meta[name=theme-color]')?.setAttribute('content',isDark()?'#0d4f78':'#1696d8')}
 try{const t=localStorage.getItem(TH);if(t)document.documentElement.dataset.theme=t}catch(e){}
 paintTheme();
+
+/* ---------- помощь ---------- */
+const HELP=[
+ ['Составить график за минуту','Всё делается в 3 шага: проверить людей, проверить дни, нажать большую кнопку.',()=>'<div class="r">1. Администраторы</div><div class="r">2. Дни клиники</div><div class="r t">3. График → «Составить график»</div>','Внизу на телефоне и слева на компьютере три раздела.'],
+ ['Администраторы','Откройте «Администраторы», нажмите на имя. Там меняют имя, нагрузку, «не больше дней подряд», минимум смен. «+ Добавить» добавляет нового, «Удалить» убирает.',()=>'<div class="r">Карина <b>поменьше</b></div><div class="r t">Иван <b>побольше</b></div><div class="r">Марина <b>пн ср пт</b></div>','На компьютере список слева, правила справа, всё на одном экране.'],
+ ['Нужен выходной','В карточке человека нажмите «Календарь выходных». Выберите «Нужен выходной» и нажимайте дни. Делайте это до составления графика.',()=>'<div class="nv"><span class="t">Нужен выходной</span><span>По возможности</span><span>Стереть</span></div><div class="dn"><i>1</i><i>2</i><i class="t">3</i><i>4</i><i>5</i><i>6</i><i>7</i></div>','Заштрихованный день: человек в этот день не работает.'],
+ ['Сколько людей в день','Раздел «Дни клиники». Нажмите на число дня и выберите, сколько нужно. «0» значит клиника не работает. Сверху можно задать «обычно» по дням недели.',()=>'<div class="dn"><i>1<br>3</i><i>2<br>3</i><i class="t">3<br>0</i><i>4<br>3</i><i>5<br>2</i><i>6<br>2</i><i>7<br>1</i></div>','Дни, которые вы меняли руками, выделены.'],
+ ['Составить график','В разделе «График» нажмите большую кнопку. Через пару секунд всё готово. Не понравилось, нажмите «Составить заново».',()=>'<div class="r t" style="justify-content:center;font-weight:800;background:var(--main);color:#fff">Составить график</div><div class="r">1 · Карина, Иван, Татьяна</div><div class="r">2 · Марина, Василина</div>','Если какой-то день не закрылся, ниже будут варианты, что сделать.'],
+ ['Поправить день','Нажмите на любой день: отметьте тех, кто работает. Ваши правки остаются, когда вы жмёте «Составить заново», если включено «Не стирать ручные правки» в «Днях клиники».',()=>'<div class="r">Карина <b>✓</b></div><div class="r t">Татьяна <b>✓</b></div><div class="r">Иван</div>','«Закрепить весь график» запоминает всё как есть.'],
+ ['Второй этаж','Включите в «Днях клиники» → «Второй этаж». В окне дня блок «Кто на 2 этаже»: нажмите на имя, чтобы поставить другого. Если работает один человек, 2 этаж пустой.',()=>'<div class="r">Карина</div><div class="r t">Татьяна <b>2 эт.</b></div><div class="r">Иван</div>','«Перераспределить 2 этаж» заново раздаёт его поровну.'],
+ ['PDF, Excel, текст','Внизу раздела «График»: «PDF для печати», «Excel», «Копировать текстом» (для WhatsApp). На телефоне спросит: сохранить или отправить.',()=>'<div class="r t" style="font-weight:700">PDF для печати</div><div class="r">Excel</div><div class="r">Копировать текстом</div>','На компьютере файл сохраняется в «Загрузки».']
+];
+let helpI=0,helpT=null;
+function openHelp(i){
+  helpI=((i??helpI)+HELP.length)%HELP.length;const h=HELP[helpI];
+  mode={t:'help'};
+  dlg(`${helpI+1} из ${HELP.length}. ${h[0]}`,h[1],`<div class="hp">${h[2]()}<span class="fg">👆</span></div><p class="hint" style="margin:0">${h[3]}</p><div class="hdots">${HELP.map((_,j)=>`<i class="${j===helpI?'on':''}"></i>`).join('')}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button data-v="hp">‹ Назад</button><button class="pri" data-v="hn">Дальше ›</button></div><button data-v="x">Закрыть</button>`);
+  clearTimeout(helpT);helpT=setTimeout(()=>{if(mode?.t==='help'&&$('dlg').open&&helpI<HELP.length-1)openHelp(helpI+1)},9000);
+}
+$('help').onclick=()=>openHelp(0);
+$('dlg').addEventListener('close',()=>clearTimeout(helpT));
 $('theme').onclick=()=>{const t=isDark()?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem(TH,t)}catch(e){}paintTheme()};
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',paintTheme);
 
