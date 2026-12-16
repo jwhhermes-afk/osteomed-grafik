@@ -25,8 +25,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Собираем сайт
         run: |
+          B=$(git log -1 --format=%ct)
           mkdir -p _site
           cp index.html xlsx.full.min.js logo.png manifest.json icon-192.png icon-512.png _site/
+          sed -i "s|/\*BUILD\*/0|$B|" _site/index.html
+          grep -c "BUILD=$B" _site/index.html
+          echo "{\"build\":$B}" > _site/version.json
+          (cd _site && zip -q www.zip index.html xlsx.full.min.js logo.png)
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
