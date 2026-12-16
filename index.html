@@ -168,7 +168,7 @@ dialog h3{font-size:20px}
 @keyframes hpr{0%,100%{outline-color:transparent}50%{outline-color:var(--main)}}
 @keyframes hpf{0%,100%{transform:translate(18px,14px) scale(1)}50%{transform:translate(0,0) scale(.9)}}
 .hdots{display:flex;gap:6px;justify-content:center;margin:6px 0}.hdots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.hdots i.on{background:var(--main)}
-.mcal{display:grid;grid-template-columns:repeat(7,minmax(92px,1fr));gap:3px;min-width:660px}
+.mcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
 .mh{text-align:center;font-weight:800;font-size:14px;padding:6px 0;background:#ffe600;color:#000;border:1px solid #000}
 .mc{border:1px solid #000;min-height:84px;cursor:pointer;background:var(--card,#fff);color:var(--ink,inherit)}
 .mc.e{border-color:transparent;cursor:default;background:none}
@@ -176,6 +176,7 @@ dialog h3{font-size:20px}
 .mc small{display:block;padding:2px 6px;font-size:13px;font-weight:600;margin:0}
 .mc small.x{color:#c00}.mc small.z{color:#777}
 .mc:not(.e):hover{box-shadow:0 0 0 3px var(--main)}
+@media(max-width:700px){.mc{min-height:60px}.mc small{font-size:2.3vw;line-height:1.25;padding:1px 2px;font-weight:600;overflow:hidden;text-overflow:clip;white-space:nowrap}.mc .md{font-size:2.6vw;padding:1px 3px}.mh{font-size:2.8vw;padding:3px 0}}
 </style>
 </head>
 <body>
@@ -551,7 +552,7 @@ function vSched(){
   h+=`<div class="seg"><button data-a="gv" data-v="list" aria-pressed="${gv==='list'}">По дням</button><button data-a="gv" data-v="table" aria-pressed="${gv==='table'}">Таблица</button><button data-a="gv" data-v="month" aria-pressed="${gv==='month'}">Весь месяц</button></div>`;
   if(gv==='month'){
     const f=(new Date(S.y,S.m,1).getDay()+6)%7;
-    h+='<div class="scroll"><div class="mcal">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<div class="mh">${x}</div>`).join('');
+    h+='<div><div class="mcal">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<div class="mh">${x}</div>`).join('');
     for(let i=0;i<f;i++)h+='<div class="mc e"></div>';
     for(let d=1;d<=N;d++){const a=staff(d),m=missOn(d),cl=needOn(d)===0&&!a.length;
       h+=`<div class="mc" data-a="day" data-v="${d}"><div class="md">${d}</div>${cl?'<small class="z">не работаем</small>':a.map(e=>`<small>${esc(nm2(e,d))}</small>`).join('')}${m?`<small class="x">не хватает ${m}</small>`:''}</div>`}
