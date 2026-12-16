@@ -179,7 +179,7 @@ const dim=()=>new Date(S.y,S.m+1,0).getDate();
 const dow=d=>new Date(S.y,S.m,d).getDay();
 const K=d=>key(S.y,S.m,d);
 const empById=id=>S.emps.find(e=>e.id===id);
-const W=e=>e.load==='less'?0.75:e.load==='more'?1.25:1;
+const W=e=>e.load==='less'?0.65:e.load==='more'?1.35:1;
 const needOn=d=>S.need[K(d)]??S.def[dow(d)];
 const hours=()=>{const[a,b]=S.start.split(':').map(Number),[c,e]=S.end.split(':').map(Number);return Math.round((c*60+e-a*60-b)/6)/10};
 const fmtT=t=>t.replace(/^0/,'');
@@ -240,6 +240,15 @@ function tryOnce(){
         for(const e of E){if(e.role!=='reserve'||lock(e)||e.off[k]===1||day.includes(e.id)||lim(e)&&streak[e.id]>=lim(e))continue;const sc=cnt[e.id]+(e.off[k]===2?45:0);if(sc<ps){ps=sc;pick=e}}
         if(pick){res++;cost+=600}
       }
+      if(!pick){ // запасной ход: можно взять день, отложенный под «2 выходных подряд», если правило ещё выполнится
+        for(const e of E){
+          if(e.role!=='normal'||lock(e)||e.off[k]===1||day.includes(e.id)||!rest[e.id].has(d))continue;
+          if(lim(e)&&streak[e.id]>=lim(e))continue;
+          if(e.max&&cnt[e.id]>=+e.max)continue;
+          const sc=cnt[e.id]/W(e)*10+(e.off[k]===2?45:0)+Math.random()*3;if(sc<ps){ps=sc;pick=e}
+        }
+        if(pick)cost+=300;
+      }
       if(!pick){miss++;break}
       day.push(pick.id);cost+=ps;
     }
@@ -250,6 +259,10 @@ function tryOnce(){
   const c=E.filter(e=>e.role==='normal').map(e=>cnt[e.id]/W(e));
   if(c.length)cost+=(Math.max(...c)-Math.min(...c))*120;
   E.forEach(e=>{if(e.min&&cnt[e.id]<+e.min)cost+=(+e.min-cnt[e.id])*3000});
+  E.filter(e=>e.two&&e.role==='normal').forEach(e=>weeks().forEach(wk=>{if(wk.length<2)return;const w=x=>(sched[K(x)]||[]).includes(e.id);let ok=false;for(let i=0;i<wk.length-1;i++)if(!w(wk[i])&&!w(wk[i+1]))ok=true;if(!ok)cost+=2500}));
+  // «поменьше»: заметно меньше, чем у остальных с обычной нагрузкой
+  const base=E.filter(e=>e.role==='normal'&&W(e)===1).map(e=>cnt[e.id]),avg=base.length?base.reduce((a,b)=>a+b,0)/base.length:0;
+  E.forEach(e=>{if(e.role==='normal'&&W(e)<1&&avg){const over=cnt[e.id]-avg*0.75;if(over>0)cost+=over*250}});
   cost+=miss*100000;
   return{sched,cost,miss,res};
 }
