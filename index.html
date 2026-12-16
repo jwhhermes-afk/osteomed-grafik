@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>График администраторов</title>
+<meta name="claude:search" content="Программа, которая сама составляет график администраторов на месяц. На каждый день задаётся, сколько человек нужно (или что день нерабочий), для каждого можно включить правило двух выходных подряд в неделю, отмечаются просьбы о выходных, постоянные дни и резервный сотрудник, а потом одной кнопкой получается ровно распределённая таблица, которую можно поправить вручную и скачать в Excel или PDF-календарь для печати. Похоже на планировщик смен или ростер.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1220);--ink:light-dark(#141824,#eef0f7);--mut:light-dark(#5d6375,#a3a9bd);
+--line:light-dark(#e3e6ee,#262b40);--card:light-dark(#f3f5fa,#171b2c);
+--main:light-dark(#2340c8,#2a3a8f);--acc:#ff5a3c;--work:#ffcf5a;--fix:#7f8cff;--res:#ff8f6b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Manrope,Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,6vw,46px);font-weight:800}
+h2{font-size:clamp(22px,4vw,30px);font-weight:800;margin-bottom:10px}
+h3{font-size:18px;margin:22px 0 8px}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--main);color:#fff}
+header p{margin:8px 0 0;opacity:.85}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,td.c:focus-visible,th.nd:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff}
+header button:disabled{opacity:.45}
+header button.go{background:var(--acc);border-color:var(--acc);font-size:17px;padding:0 22px}
+.month{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border-radius:14px;padding:4px}
+.month b{min-width:9.5em;text-align:center;font-family:Manrope,sans-serif;font-size:18px}
+.month button{width:44px;padding:0;border:0;background:transparent;font-size:22px}
+input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;width:100%}
+.hint{font-size:14px;color:var(--mut);margin:0}
+.sum{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 12px;color:var(--mut)}
+.sum b{color:var(--ink);font-size:20px;font-family:Manrope,sans-serif}
+.sum .bad b{color:var(--acc)}
+.tabs{display:flex;gap:6px;margin:0 0 10px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:14px}
+table.g{border-collapse:separate;border-spacing:0;font-size:14px}
+.g th,.g td{border-bottom:1px solid var(--line);text-align:center;padding:0}
+.g thead th{font-weight:600;padding:6px 0 2px;min-width:38px;line-height:1.2;color:var(--mut)}
+.g thead th.we{color:var(--acc)}
+.g th.nd{cursor:pointer;padding:2px 0 6px}
+.g th.nd span{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--card);color:var(--ink);font-weight:800}
+.g th.n{position:sticky;left:0;background:var(--bg);text-align:left;padding:0 10px;min-width:104px;max-width:140px;z-index:1;color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--line)}
+.g th.n small{display:block;font-weight:400;color:var(--mut);font-size:13px;line-height:1.1}
+.g td.c{height:46px;cursor:pointer;position:relative}
+.g td.c span{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;font-weight:700;color:#141824}
+.g td.c.w span{background:var(--work)}
+.g td.c.w.fx span{background:var(--fix)}
+.g td.c.w.rs span{background:var(--res)}
+.g td.c.no{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--line) 5px 6px)}
+.g td.c.ask span{outline:2px dashed var(--acc);outline-offset:-2px}
+.g td.c.lk::after{content:"";position:absolute;top:5px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.g tr.miss td,.g tr.miss th{font-weight:800;color:var(--acc);height:32px}
+.g td.tot{padding:0 10px;white-space:nowrap;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:10px;color:var(--mut);font-size:14px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.day{background:var(--card);border-radius:14px;padding:10px 12px}
+.day h3{font-size:16px;margin:0 0 4px}
+.day p{margin:0;font-size:15px}
+.day .x{color:var(--acc);font-weight:600}
+.load{display:grid;gap:8px;margin-top:8px}
+.load div{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.load .t{height:14px;background:var(--card);border-radius:7px;overflow:hidden}
+.load .t i{display:block;height:100%;background:var(--main)}
+section.set{background:var(--card)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal b{font-size:13px;text-align:center;color:var(--mut);font-weight:600}
+.cal button{min-height:40px;padding:0;border-radius:8px;font-size:14px;font-weight:400;background:var(--card)}
+.cal button.n1{background:#5d6375;color:#fff;border-color:#5d6375}
+.cal button.n2{background:transparent;border:2px dashed var(--acc)}
+.need button{min-height:52px;display:grid;place-items:center;line-height:1.1;background:var(--bg)}
+.need button small{font-size:12px;color:var(--mut)}
+.need button b{font-size:18px;font-family:Manrope,sans-serif;color:var(--ink)}
+.need button.k1 b{color:var(--mut)}.need button.k0{background:var(--card)}.need button.k0 b{color:var(--mut);font-size:13px}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink);min-height:44px;cursor:pointer}
+.chk input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--main)}.need button.k3 b{color:var(--acc)}
+.need button.ov{border:2px solid var(--main)}
+.emps{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.emp{background:var(--bg);border-radius:16px;padding:14px;display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label{font-size:13px;color:var(--mut);display:grid;gap:4px}
+.wd{display:flex;flex-wrap:wrap;gap:4px}
+.wd button{min-height:40px;padding:0 10px;font-size:14px;background:var(--bg)}
+.wd button[aria-pressed=true]{background:var(--main);color:#fff;border-color:var(--main)}
+.emp .wd button{background:var(--card)}
+.emp .wd button[aria-pressed=true]{background:var(--fix);color:#141824;border-color:var(--fix)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:28px}
+.status{font-size:13px;color:var(--mut);margin-top:24px}
+dialog{border:0;border-radius:18px;padding:16px;background:var(--bg);color:var(--ink);width:min(360px,92vw)}
+dialog:has(#calImg){width:min(900px,96vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog .opts{display:grid;gap:8px;margin-top:12px}
+dialog .opts.n{grid-template-columns:repeat(5,minmax(0,1fr))}
+dialog .opts.n button{font-size:20px}
+dialog .opts button[aria-pressed=true]{background:var(--main);color:#fff;border-color:var(--main)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:5}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>График администраторов</h1>
+  <p>Клиника «Остеомед», каждый день с <span id="hrsTop">8:00 до 21:00</span>.</p>
+  <div class="bar">
+    <div class="month"><button id="prev" aria-label="Предыдущий месяц">‹</button><b id="mname"></b><button id="next" aria-label="Следующий месяц">›</button></div>
+    <button class="go" id="gen">Составить график</button>
+    <button id="pdf">PDF для печати</button>
+    <button id="xls" hidden>Скачать Excel</button>
+    <button id="copy">Копировать</button>
+    <button id="undo" disabled>Отменить</button>
+  </div>
+</div></header>
+
+<section class="band"><div class="wrap">
+  <div class="sum" id="sum"></div>
+  <div class="tabs"><button id="tGrid" aria-pressed="true">Таблица</button><button id="tDays" aria-pressed="false">По дням</button></div>
+  <div id="vGrid"><div class="scroll"><table class="g" id="grid"></table></div>
+    <div class="legend" id="legend"></div>
+    <p class="hint" style="margin-top:8px">Цифра под датой — сколько администраторов нужно, нажмите, чтобы изменить. Нажмите на клетку, чтобы поставить или убрать человека вручную: такая правка (точка в углу) сохранится, если составить график заново.</p>
+  </div>
+  <div id="vDays" hidden><div class="days" id="days"></div></div>
+  <h3>Сколько дней у каждого</h3>
+  <div class="load" id="load"></div>
+</div></section>
+
+<section class="band set"><div class="wrap grid2">
+  <div>
+    <h2>Сколько нужно в день</h2>
+    <p class="hint" style="margin-bottom:10px">Нажмите на день, чтобы выбрать 1, 2, 3 администратора или 0, если клиника не работает. Дни, изменённые вручную, обведены.</p>
+    <div class="cal need" id="need"></div>
+    <h3>Обычно по дням недели</h3>
+    <div class="cal" id="defs"></div>
+    <p class="hint" style="margin-top:6px">Нажмите, чтобы поменять число. Ручные настройки отдельных дней остаются.</p>
+  </div>
+  <div>
+    <h2>Правила</h2>
+    <div class="row" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <label>Не больше дней подряд<input id="maxRow" type="number" min="1" max="14" inputmode="numeric"></label>
+      <label>Часы работы<span style="display:flex;gap:6px"><input id="tStart" type="time"><input id="tEnd" type="time"></span></label>
+    </div>
+    <p class="hint" style="margin-top:10px">Правило «дней подряд» не касается резерва и постоянных дней. Резерв ставится, только если день иначе не закрыть.</p>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Администраторы</h2>
+  <p class="hint" style="margin-bottom:14px">Перед составлением отметьте просьбы о выходных. Нажмите на день: один раз — «нужен выходной», второй — «по возможности», третий — снять.</p>
+  <div class="emps" id="emps"></div>
+  <div class="bar"><button id="addEmp">+ Добавить администратора</button></div>
+  <p class="status" id="status"></p>
+</div></section>
+
+<dialog id="dlg"><h3 id="dTitle" style="margin:0"></h3><p class="hint" id="dSub" style="margin-top:6px"></p><div class="opts" id="dOpts"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MON=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const MONG=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const WD=['вс','пн','вт','ср','чт','пт','сб'];
+const WDO=[1,2,3,4,5,6,0];
+const ROLE={normal:'Обычный график',fixed:'Постоянные дни',reserve:'Резерв (только если не хватает)'};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const pad=n=>String(n).padStart(2,'0');
+const key=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+const now=new Date();
+const nm=new Date(now.getFullYear(),now.getMonth()+1,1);
+const LS='osteomed-grafik-v2';
+
+function seed(){
+  const E=[['Светлана Сергеевна','reserve',[],'n'],['Карина','normal',[],'less'],['Марина','fixed',[1,3,5],'n'],['Татьяна','normal',[],'n'],['Василина','normal',[],'n'],['Иван','normal',[],'n']];
+  return {y:nm.getFullYear(),m:nm.getMonth(),start:'08:00',end:'21:00',def:[1,2,2,2,2,2,2],need:{},maxRow:2,
+    emps:E.map(([n,r,d,l])=>({id:uid(),name:n,role:r,days:d,load:l,min:'',max:'',off:{}})),sched:{},locks:{}};
+}
+let S=seed(),hist=[],db=null,saveT=null,dl=null;
+
+const dim=()=>new Date(S.y,S.m+1,0).getDate();
+const dow=d=>new Date(S.y,S.m,d).getDay();
+const K=d=>key(S.y,S.m,d);
+const empById=id=>S.emps.find(e=>e.id===id);
+const W=e=>e.load==='less'?0.75:e.load==='more'?1.25:1;
+const needOn=d=>S.need[K(d)]??S.def[dow(d)];
+const hours=()=>{const[a,b]=S.start.split(':').map(Number),[c,e]=S.end.split(':').map(Number);return Math.round((c*60+e-a*60-b)/6)/10};
+const fmtT=t=>t.replace(/^0/,'');
+
+function push(){hist.push(JSON.stringify(S));if(hist.length>40)hist.shift();$('undo').disabled=false}
+function save(){
+  try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+  window.claude?.hot?.snapshot?.(()=>S);
+  if(db){clearTimeout(saveT);saveT=setTimeout(()=>{db.doc('plan/main').set({json:JSON.stringify(S)}).then(()=>status('Сохранено, видно на всех ваших устройствах')).catch(()=>status('Сохранено только на этом устройстве'))},800)}
+}
+function status(t){$('status').textContent=t}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2800)}
+
+/* ---------- составление графика ---------- */
+function generate(){
+  if(!S.emps.length){toast('Добавьте администраторов');return}
+  let best=null;
+  for(let t=0;t<800;t++){const r=tryOnce();if(!best||r.cost<best.cost)best=r}
+  push();
+  const N=dim();for(let d=1;d<=N;d++)S.sched[K(d)]=best.sched[K(d)];
+  save();render();
+  const msg=[];if(best.miss)msg.push(`не закрыто мест: ${best.miss}`);if(best.res)msg.push(`резерв выходит ${best.res} дн.`);
+  toast(msg.length?'Готово, '+msg.join(', '):'График составлен');
+}
+function tryOnce(){
+  const N=dim(),E=S.emps,cnt={},streak={},sched={},rest={};let cost=0,miss=0,res=0;
+  E.forEach(e=>{cnt[e.id]=0;streak[e.id]=0;rest[e.id]=new Set()});
+  // правило «2 выходных подряд раз в неделю»: заранее выбираем пару дней
+  E.filter(e=>e.two&&e.role==='normal').forEach(e=>{
+    weeks().forEach(wk=>{
+      if(wk.length<2)return;
+      const free=d=>e.off[K(d)]===1||needOn(d)===0;
+      for(let i=0;i<wk.length-1;i++)if(free(wk[i])&&free(wk[i+1]))return;
+      let bp=null,bs=1e9;
+      for(let i=0;i<wk.length-1;i++){const a=wk[i],b=wk[i+1];
+        if(S.locks[K(a)+'|'+e.id]==='on'||S.locks[K(b)+'|'+e.id]==='on')continue;
+        const sc=needOn(a)+needOn(b)-(e.off[K(a)]?3:0)-(e.off[K(b)]?3:0)+Math.random()*3;
+        if(sc<bs){bs=sc;bp=[a,b]}}
+      if(bp)bp.forEach(d=>rest[e.id].add(d));
+    });
+  });
+  for(let d=1;d<=N;d++){
+    const k=K(d),w=dow(d),need=needOn(d),day=[];
+    const lock=e=>S.locks[k+'|'+e.id];
+    E.forEach(e=>{if(lock(e)==='on')day.push(e.id)});
+    E.forEach(e=>{if(need>0&&e.role==='fixed'&&e.days.includes(w)&&!lock(e)&&e.off[k]!==1&&!day.includes(e.id))day.push(e.id)});
+    while(day.length<need){
+      let pick=null,ps=1e9;
+      for(const e of E){
+        if(e.role!=='normal'||lock(e)||e.off[k]===1||day.includes(e.id))continue;
+        if(streak[e.id]>=S.maxRow||rest[e.id].has(d))continue;
+        if(e.max!==''&&e.max!=null&&cnt[e.id]>=+e.max)continue;
+        let sc=cnt[e.id]/W(e)*10+(e.off[k]===2?45:0)+(streak[e.id]>0?2:0)+Math.random()*6;
+        if(e.min&&cnt[e.id]<+e.min)sc-=(+e.min-cnt[e.id])/(N-d+1)*60;
+        if(sc<ps){ps=sc;pick=e}
+      }
+      if(!pick){
+        for(const e of E){if(e.role!=='reserve'||lock(e)||e.off[k]===1||day.includes(e.id))continue;const sc=cnt[e.id]+(e.off[k]===2?45:0);if(sc<ps){ps=sc;pick=e}}
+        if(pick){res++;cost+=600}
+      }
+      if(!pick){miss++;break}
+      day.push(pick.id);cost+=ps;
+    }
+    day.forEach(id=>cnt[id]++);
+    E.forEach(e=>{streak[e.id]=day.includes(e.id)?streak[e.id]+1:0});
+    sched[k]=day;
+  }
+  const c=E.filter(e=>e.role==='normal').map(e=>cnt[e.id]/W(e));
+  if(c.length)cost+=(Math.max(...c)-Math.min(...c))*120;
+  E.forEach(e=>{if(e.min&&cnt[e.id]<+e.min)cost+=(+e.min-cnt[e.id])*3000});
+  cost+=miss*100000;
+  return{sched,cost,miss,res};
+}
+
+/* ---------- подсчёты ---------- */
+function weeks(){const N=dim(),r=[];let c=[];for(let d=1;d<=N;d++){c.push(d);if(dow(d)===0||d===N){r.push(c);c=[]}}return r}
+function twoBreaks(){let n=0;S.emps.filter(e=>e.two&&e.role==='normal').forEach(e=>weeks().forEach(wk=>{if(wk.length<2)return;let ok=false;for(let i=0;i<wk.length-1;i++)if(!works(wk[i],e.id)&&!works(wk[i+1],e.id))ok=true;if(!ok)n++}));return n}
+const has=()=>Object.keys(S.sched).some(k=>k.startsWith(`${S.y}-${pad(S.m+1)}-`));
+const works=(d,id)=>(S.sched[K(d)]||[]).includes(id);
+const staff=d=>(S.sched[K(d)]||[]).map(empById).filter(Boolean);
+const missOn=d=>has()?Math.max(0,needOn(d)-staff(d).length):0;
+function stats(){
+  const N=dim(),st={};S.emps.forEach(e=>st[e.id]={n:0,ask:0,askOk:0,bad:0});
+  let miss=0,total=0;
+  for(let d=1;d<=N;d++){
+    total+=needOn(d);miss+=missOn(d);
+    S.emps.forEach(e=>{const w=works(d,e.id),o=e.off[K(d)];if(w)st[e.id].n++;if(o===2){st[e.id].ask++;if(!w)st[e.id].askOk++}if(o===1&&w)st[e.id].bad++});
+  }
+  return{st,miss,total};
+}
+function rowBreaks(){let n=0;S.emps.filter(e=>e.role==='normal').forEach(e=>{let s=0;for(let d=1;d<=dim();d++){s=works(d,e.id)?s+1:0;if(s===S.maxRow+1)n++}});return n}
+
+/* ---------- отрисовка ---------- */
+function render(){
+  $('mname').textContent=`${MON[S.m]} ${S.y}`;
+  $('hrsTop').textContent=`${fmtT(S.start)} до ${fmtT(S.end)}`;
+  const N=dim(),{st,miss,total}=stats(),g=has();
+  const askT=S.emps.reduce((a,e)=>a+st[e.id].ask,0),askO=S.emps.reduce((a,e)=>a+st[e.id].askOk,0);
+  const short=g?S.emps.filter(e=>e.min&&st[e.id].n<+e.min).length:0;
+  const bad=S.emps.reduce((a,e)=>a+st[e.id].bad,0),rb=g?rowBreaks():0;
+  const resE=S.emps.filter(e=>e.role==='reserve'),resN=resE.reduce((a,e)=>a+st[e.id].n,0);
+  $('sum').innerHTML=g?[`<span>Нужно мест за месяц <b>${total}</b></span>`,`<span class="${miss?'bad':''}">Не закрыто <b>${miss}</b></span>`,resE.length?`<span class="${resN?'bad':''}">Резерв выходит <b>${resN}</b> дн.</span>`:'',askT?`<span>Выходные «по возможности» учтены <b>${askO} из ${askT}</b></span>`:'',bad?`<span class="bad">Стоит в день, когда нужен выходной <b>${bad}</b></span>`:'',short?`<span class="bad">Не набрали минимум смен <b>${short}</b></span>`:'',(g&&twoBreaks())?`<span class="bad">Недель без 2 выходных подряд <b>${twoBreaks()}</b></span>`:'',rb?`<span class="bad">Больше ${S.maxRow} дней подряд <b>${rb}</b></span>`:''].join(''):`<span>График на ${MONG[S.m]} ещё не составлен. Отметьте просьбы о выходных ниже и нажмите «Составить график».</span>`;
+  let h='<thead><tr><th class="n" rowspan="2">Администратор</th>';
+  for(let d=1;d<=N;d++){const w=dow(d);h+=`<th class="${w===0||w===6?'we':''}">${d}<br>${WD[w]}</th>`}
+  h+='<th rowspan="2">Дней</th></tr><tr>';
+  for(let d=1;d<=N;d++)h+=`<th class="nd" data-nd="${d}" tabindex="0" aria-label="${d} ${MONG[S.m]}: нужно ${needOn(d)}"><span>${needOn(d)||'–'}</span></th>`;
+  h+='</tr></thead><tbody>';
+  S.emps.forEach(e=>{
+    h+=`<tr><th class="n" title="${esc(e.name)}">${esc(e.name)||'Без имени'}${e.role!=='normal'?`<small>${e.role==='reserve'?'резерв':'пост. дни'}</small>`:''}</th>`;
+    for(let d=1;d<=N;d++){
+      const k=K(d),w=works(d,e.id),o=e.off[k];
+      const cls=['c',w?'w':'',e.role==='fixed'?'fx':'',e.role==='reserve'?'rs':'',o===1?'no':'',o===2?'ask':'',S.locks[k+'|'+e.id]?'lk':''].join(' ');
+      h+=`<td class="${cls}" data-d="${d}" data-e="${e.id}" tabindex="0"><span>${w?'Р':''}</span></td>`;
+    }
+    h+=`<td class="tot">${st[e.id].n}</td></tr>`;
+  });
+  if(g){h+='<tr class="miss"><th class="n">Не хватает</th>';for(let d=1;d<=N;d++){const m=missOn(d);h+=`<td>${m||''}</td>`}h+='<td></td></tr>'}
+  $('grid').innerHTML=h+'</tbody>';
+  $('legend').innerHTML='<span><i style="background:var(--work)"></i>Р — работает</span><span><i style="background:var(--fix)"></i>постоянные дни</span><span><i style="background:var(--res)"></i>резерв</span><span><i style="background:repeating-linear-gradient(135deg,transparent 0 3px,#888 3px 4px)"></i>нужен выходной</span><span><i style="outline:2px dashed var(--acc);outline-offset:-2px"></i>выходной по возможности</span>';
+  let dh='';
+  for(let d=1;d<=N;d++){const a=staff(d),m=missOn(d);dh+=`<div class="day"><h3>${d} ${MONG[S.m]}, ${WD[dow(d)]}</h3><p>${needOn(d)===0&&!a.length?'Клиника не работает':a.map(x=>esc(x.name)).join(', ')||'—'}${m?` <span class="x">не хватает ${m}</span>`:''}</p></div>`}
+  $('days').innerHTML=dh;
+  const mx=Math.max(1,...S.emps.map(e=>st[e.id].n));
+  $('load').innerHTML=S.emps.map(e=>`<div><span>${esc(e.name)}${(e.min&&st[e.id].n<+e.min)?' <b style="color:var(--acc)">меньше минимума</b>':''}</span><span class="t"><i style="width:${st[e.id].n/mx*100}%;${e.role==='reserve'?'background:var(--res)':e.role==='fixed'?'background:var(--fix)':''}"></i></span><span>${st[e.id].n} дн.</span></div>`).join('');
+  renderSet();
+}
+function cal(cell){
+  const N=dim(),first=(dow(1)+6)%7;let h=['пн','вт','ср','чт','пт','сб','вс'].map(x=>`<b>${x}</b>`).join('');
+  for(let i=0;i<first;i++)h+='<span></span>';
+  for(let d=1;d<=N;d++)h+=cell(d);
+  return h;
+}
+function renderSet(){
+  $('need').innerHTML=cal(d=>{const n=needOn(d),ov=S.need[K(d)]!=null;return `<button data-d="${d}" class="k${n} ${ov?'ov':''}" aria-label="${d} ${MONG[S.m]}, нужно ${n}"><small>${d}</small><b>${n||'не раб.'}</b></button>`});
+  $('defs').innerHTML=WDO.map(w=>`<b>${WD[w]}</b>`).join('')+WDO.map(w=>`<button data-w="${w}" aria-label="${WD[w]}: ${S.def[w]}">${S.def[w]}</button>`).join('');
+  $('maxRow').value=S.maxRow;$('tStart').value=S.start;$('tEnd').value=S.end;
+  $('emps').innerHTML=S.emps.map((e,i)=>`<div class="emp" data-i="${i}">
+    <label>Имя<input id="en_${e.id}" data-f="name" value="${esc(e.name)}"></label>
+    <label>Как работает<select id="er_${e.id}" data-f="role">${Object.entries(ROLE).map(([k,v])=>`<option value="${k}" ${e.role===k?'selected':''}>${v}</option>`).join('')}</select></label>
+    ${e.role==='normal'?`<label>Нагрузка<select id="el_${e.id}" data-f="load"><option value="n" ${e.load!=='less'&&e.load!=='more'?'selected':''}>Как у всех</option><option value="less" ${e.load==='less'?'selected':''}>Поменьше</option><option value="more" ${e.load==='more'?'selected':''}>Побольше</option></select></label>
+    <label class="chk"><input type="checkbox" id="etwo_${e.id}" data-f="two" ${e.two?'checked':''}>Раз в неделю 2 выходных подряд</label>
+    <div class="row"><label>Не меньше смен в месяц<input id="emin_${e.id}" data-f="min" type="number" min="0" max="31" inputmode="numeric" placeholder="не важно" value="${esc(e.min??'')}"></label><label>Не больше смен в месяц<input id="emax_${e.id}" data-f="max" type="number" min="0" max="31" inputmode="numeric" placeholder="не важно" value="${esc(e.max??'')}"></label></div>`:''}
+    ${e.role==='fixed'?`<div><p class="hint" style="margin-bottom:4px">Работает строго в эти дни:</p><div class="wd">${WDO.map(w=>`<button data-fw="${w}" aria-pressed="${e.days.includes(w)}">${WD[w]}</button>`).join('')}</div></div>`:''}
+    <p class="hint">Выходные в ${MONG[S.m].replace(/я$/,'е').replace(/а$/,'е')}:</p>
+    <div class="cal" data-cal="${e.id}">${cal(d=>{const v=e.off[K(d)];return `<button data-d="${d}" class="${v?'n'+v:''}" aria-label="${d}: ${v===1?'нужен выходной':v===2?'по возможности':'нет отметки'}">${d}</button>`})}</div>
+    <button data-rm="${i}" style="justify-self:start;color:var(--mut)">Удалить</button></div>`).join('');
+}
+
+/* ---------- диалог ---------- */
+let mode=null;
+function dlg(title,sub,html,cls){$('dTitle').textContent=title;$('dSub').textContent=sub;$('dOpts').className='opts '+(cls||'');$('dOpts').innerHTML=html;$('dlg').showModal()}
+function openCell(d,eid){
+  const e=empById(eid),k=K(d),l=S.locks[k+'|'+eid],o=e.off[k];mode={t:'cell',d,eid};
+  dlg(`${e.name}, ${d} ${MONG[S.m]} (${WD[dow(d)]})`,o===1?'Просила выходной в этот день.':o===2?'Просила выходной по возможности.':'',
+   `<button data-v="on">Работает</button><button data-v="off">Выходной</button>${l?'<button data-v="free">Снять ручную правку</button>':''}<button data-v="x">Закрыть</button>`);
+}
+function openNeed(d){
+  mode={t:'need',d};const n=needOn(d);
+  dlg(`${d} ${MONG[S.m]}, ${WD[dow(d)]}`,'Сколько администраторов нужно в этот день? 0 — клиника не работает.',
+   [0,1,2,3,4].map(x=>`<button data-v="${x}" aria-pressed="${x===n}">${x}</button>`).join('')+(S.need[K(d)]!=null?`<button data-v="def" style="grid-column:1/-1;font-size:16px">Как обычно (${S.def[dow(d)]})</button>`:'')+'<button data-v="x" style="grid-column:1/-1;font-size:16px">Закрыть</button>','n');
+}
+$('dOpts').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b||!mode)return;const v=b.dataset.v;
+  if(v==='x'){$('dlg').close();return}
+  push();
+  if(mode.t==='cell'){
+    const{d,eid}=mode,k=K(d),day=S.sched[k]||(S.sched[k]=[]);
+    if(v==='free')delete S.locks[k+'|'+eid];
+    else{S.locks[k+'|'+eid]=v;const i=day.indexOf(eid);if(v==='on'&&i<0)day.push(eid);if(v==='off'&&i>=0)day.splice(i,1)}
+  }else{
+    const k=K(mode.d);if(v==='def')delete S.need[k];else S.need[k]=+v;
+  }
+  $('dlg').close();save();render();
+});
+$('grid').addEventListener('click',ev=>{const td=ev.target.closest('td.c');if(td)return openCell(+td.dataset.d,td.dataset.e);const th=ev.target.closest('th.nd');if(th)openNeed(+th.dataset.nd)});
+$('grid').addEventListener('keydown',ev=>{if(ev.key!=='Enter'&&ev.key!==' ')return;const td=ev.target.closest('td.c'),th=ev.target.closest('th.nd');if(td||th)ev.preventDefault();if(td)openCell(+td.dataset.d,td.dataset.e);if(th)openNeed(+th.dataset.nd)});
+
+/* ---------- настройки ---------- */
+$('need').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=+b.dataset.d,k=K(d);push();const n=(needOn(d)+1)%4;if(n===S.def[dow(d)])delete S.need[k];else S.need[k]=n;save();render()});
+$('defs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;push();const w=+b.dataset.w;S.def[w]=(S.def[w]+1)%4;save();render()});
+$('maxRow').onchange=e=>{push();S.maxRow=Math.max(1,Math.min(14,+e.target.value||2));save();render()};
+$('tStart').onchange=e=>{push();S.start=e.target.value||'08:00';save();render()};
+$('tEnd').onchange=e=>{push();S.end=e.target.value||'21:00';save();render()};
+$('emps').addEventListener('change',ev=>{
+  const c=ev.target.closest('.emp'),f=ev.target.dataset.f;if(!c||!f)return;
+  push();let v=ev.target.type==='checkbox'?ev.target.checked:ev.target.value;if(f==='min'||f==='max')v=v===''?'':String(Math.max(0,Math.min(31,Math.round(+v)||0)));S.emps[+c.dataset.i][f]=v;save();render();
+});
+$('emps').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;const c=b.closest('.emp');
+  if(b.dataset.rm!=null){const e=S.emps[+b.dataset.rm];push();S.emps.splice(+b.dataset.rm,1);toast(`${e.name||'Сотрудник'} удалён(а). Можно отменить.`);save();render();return}
+  if(b.dataset.fw!=null){push();const e=S.emps[+c.dataset.i],w=+b.dataset.fw;e.days=e.days.includes(w)?e.days.filter(x=>x!==w):[...e.days,w];save();render();return}
+  const cl=b.closest('[data-cal]');if(!cl)return;
+  const e=empById(cl.dataset.cal),k=K(+b.dataset.d);push();
+  const v=e.off[k];if(!v)e.off[k]=1;else if(v===1)e.off[k]=2;else delete e.off[k];
+  save();render();
+});
+$('addEmp').onclick=()=>{push();S.emps.push({id:uid(),name:'Новый администратор',role:'normal',days:[],load:'n',min:'',max:'',two:false,off:{}});save();render()};
+
+/* ---------- верхняя панель ---------- */
+$('gen').onclick=generate;
+$('prev').onclick=()=>{S.m--;if(S.m<0){S.m=11;S.y--}save();render()};
+$('next').onclick=()=>{S.m++;if(S.m>11){S.m=0;S.y++}save();render()};
+$('undo').onclick=()=>{const p=hist.pop();if(p){S=JSON.parse(p);save();render()}$('undo').disabled=!hist.length};
+const tab=g=>{$('vGrid').hidden=!g;$('vDays').hidden=g;$('tGrid').setAttribute('aria-pressed',g);$('tDays').setAttribute('aria-pressed',!g)};
+$('tGrid').onclick=()=>tab(true);$('tDays').onclick=()=>tab(false);
+
+function asText(){
+  let t=`График администраторов, ${MON[S.m]} ${S.y} (${fmtT(S.start)}–${fmtT(S.end)})\n\n`;
+  for(let d=1;d<=dim();d++){const m=missOn(d);t+=`${d} ${MONG[S.m]}, ${WD[dow(d)]}: ${staff(d).map(e=>e.name).join(', ')||'—'}${m?` (не хватает ${m})`:''}\n`}
+  return t;
+}
+$('copy').onclick=async()=>{if(!has()){toast('Сначала составьте график');return}try{await navigator.clipboard.writeText(asText());toast('Скопировано, можно вставить в WhatsApp или Telegram')}catch(e){toast('Не удалось скопировать')}};
+
+function xlsx(){
+  const N=dim(),{st}=stats(),wb=XLSX.utils.book_new();
+  const head=['Администратор'];for(let d=1;d<=N;d++)head.push(`${d} ${WD[dow(d)]}`);head.push('Дней');
+  const need=['Нужно'];for(let d=1;d<=N;d++)need.push(needOn(d));
+  const rows=[[`График администраторов «Остеомед», ${MON[S.m]} ${S.y}, ${fmtT(S.start)}–${fmtT(S.end)}`],[],head,need];
+  S.emps.forEach(e=>{const r=[e.name];for(let d=1;d<=N;d++)r.push(works(d,e.id)?'Р':(e.off[K(d)]===1?'в':''));r.push(st[e.id].n);rows.push(r)});
+  const ms=['Не хватает'];for(let d=1;d<=N;d++)ms.push(missOn(d)||'');rows.push(ms,[],['Р — работает, в — выходной по просьбе']);
+  const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:20},...Array(N).fill({wch:5}),{wch:6}];
+  XLSX.utils.book_append_sheet(wb,ws,'График');
+  const r2=[['Дата','День','Нужно','Администраторы']];
+  for(let d=1;d<=N;d++)r2.push([`${pad(d)}.${pad(S.m+1)}.${S.y}`,WD[dow(d)],needOn(d),staff(d).map(e=>e.name).join(', ')]);
+  const ws2=XLSX.utils.aoa_to_sheet(r2);ws2['!cols']=[{wch:12},{wch:5},{wch:7},{wch:44}];
+  XLSX.utils.book_append_sheet(wb,ws2,'По дням');
+  return XLSX.write(wb,{bookType:'xlsx',type:'array'});
+}
+$('xls').onclick=async()=>{
+  if(!has()){toast('Сначала составьте график');return}
+  if(!window.XLSX||!dl){toast('Скачивание здесь недоступно, используйте «Копировать»');return}
+  try{await dl.save({filename:`График администраторов ${MON[S.m]} ${S.y}.xlsx`,data:new Uint8Array(xlsx())});toast('Файл сохранён')}
+  catch(e){toast(e?.code==='declined'?'Скачивание отменено':e?.code==='host_unavailable'?'В этом приложении файл не сохранить. Откройте страницу в браузере.':'Не удалось сохранить файл')}
+};
+
+/* ---------- PDF-календарь ---------- */
+async function calCanvas(){
+  try{await document.fonts?.ready}catch(e){}
+  const W=3508,H=2480,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const F=(w,s)=>`${w} ${s}px Inter, Arial, sans-serif`,FM=(w,s)=>`${w} ${s}px Manrope, Arial, sans-serif`;
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const m=120;x.fillStyle='#141824';x.font=FM(800,96);x.textBaseline='top';
+  x.fillText(`График администраторов, ${MON[S.m]} ${S.y}`,m,m-10);
+  x.font=F(400,46);x.fillStyle='#5d6375';x.fillText(`Клиника «Остеомед», ${fmtT(S.start)}–${fmtT(S.end)}`,m,m+100);
+  const top=m+200,hd=70,wk=weeks(),rows=wk.length,cw=(W-2*m)/7,ch=(H-top-hd-m)/rows;
+  const names=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+  x.font=F(600,46);names.forEach((n,i)=>{x.fillStyle=i>4?'#ff5a3c':'#5d6375';x.fillText(n,m+i*cw+24,top+10)});
+  wk.forEach((days,r)=>days.forEach(d=>{
+    const col=(dow(d)+6)%7,X=m+col*cw,Y=top+hd+r*ch,need=needOn(d),a=staff(d),ms=missOn(d);
+    x.fillStyle=need===0&&!a.length?'#f1f2f6':'#fff';x.fillRect(X,Y,cw,ch);
+    x.strokeStyle='#c9cdd8';x.lineWidth=3;x.strokeRect(X,Y,cw,ch);
+    x.fillStyle=col>4?'#ff5a3c':'#141824';x.font=FM(800,58);x.fillText(String(d),X+24,Y+18);
+    let lines=need===0&&!a.length?['не работаем']:a.map(e=>e.name);
+    if(ms)lines.push(`не хватает ${ms}`);
+    const avail=ch-110;let fs=Math.min(50,avail/Math.max(1,lines.length)/1.25);
+    x.font=F(600,fs);while(fs>22&&lines.some(t=>x.measureText(t).width>cw-48)){fs-=2;x.font=F(600,fs)}
+    lines.forEach((t,i)=>{x.fillStyle=t.startsWith('не хватает')?'#ff5a3c':t==='не работаем'?'#8a90a2':'#141824';
+      let s=t;while(x.measureText(s).width>cw-48&&s.length>3)s=s.slice(0,-2)+'…';x.fillText(s,X+24,Y+96+i*fs*1.25)});
+  }));
+  return c;
+}
+function pdfFrom(canvas){
+  const jpg=atob(canvas.toDataURL('image/jpeg',0.9).split(',')[1]);
+  const W=842,H=595,enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const add=b=>{const u=typeof b==='string'?enc.encode(b):b;parts.push(u);len+=u.length};
+  const img=new Uint8Array(jpg.length);for(let i=0;i<jpg.length;i++)img[i]=jpg.charCodeAt(i);
+  const cs=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+  add('%PDF-1.4\n');
+  const obj=(n,body,stream)=>{offs[n]=len;add(`${n} 0 obj\n${body}\n`);if(stream){add('stream\n');add(stream);add('\nendstream\n')}add('endobj\n')};
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  obj(4,`<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>`,img);
+  obj(5,`<< /Length ${cs.length} >>`,cs);
+  const xr=len;let t=`xref\n0 6\n0000000000 65535 f \n`;for(let i=1;i<=5;i++)t+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  add(t+`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
+  const out=new Uint8Array(len);let p=0;parts.forEach(u=>{out.set(u,p);p+=u.length});return out;
+}
+$('pdf').onclick=async()=>{
+  if(!has()){toast('Сначала составьте график');return}
+  const c=await calCanvas();
+  if(dl){try{await dl.save({filename:`График администраторов ${MON[S.m]} ${S.y}.pdf`,data:pdfFrom(c)});toast('PDF сохранён');return}catch(e){if(e?.code==='declined'){toast('Сохранение отменено');return}}}
+  dlg('Календарь на '+MONG[S.m].replace(/я$/,'ь').replace(/а$/,''),'Сохранить PDF здесь не получилось. Нажмите на картинку и удерживайте, чтобы сохранить её.','<img id="calImg" alt="Календарь" style="width:100%;border:1px solid var(--line);border-radius:8px"><button data-v="x">Закрыть</button>');
+  $('calImg').src=c.toDataURL('image/png');mode={t:'img'};
+};
+
+/* ---------- запуск ---------- */
+function load(d){if(d&&Array.isArray(d.emps)&&Array.isArray(d.def)){S=Object.assign(seed(),d);S.emps.forEach(e=>{e.load??='n';e.min??='';e.max??='';e.two??=false;e.days??=[];e.off??={}})}}
+function start(data){
+  if(data&&data.emps)load(data);
+  else{try{const l=localStorage.getItem(LS);if(l)load(JSON.parse(l))}catch(e){}}
+  render();
+  status('Данные хранятся на этом устройстве');
+  window.claude?.use?.('downloads').then(d=>{if(d){dl=d;$('xls').hidden=false}}).catch(()=>{});
+  window.claude?.use?.('db').then(async d=>{
+    if(!d)return;
+    const to=setTimeout(()=>status('Хранилище не отвечает, данные на этом устройстве'),10000);
+    try{const snap=await d.doc('plan/main').get();clearTimeout(to);
+      if(snap.exists){const v=JSON.parse(snap.data().json||'{}');const ym={y:S.y,m:S.m};load(v);Object.assign(S,ym);render()}
+      db=d;status('Данные сохраняются и видны на всех ваших устройствах');
+    }catch(e){clearTimeout(to);status('Хранилище недоступно, данные на этом устройстве')}
+  }).catch(()=>{});
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
+}
+</script>
+</body>
+</html>
