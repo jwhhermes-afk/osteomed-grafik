@@ -827,7 +827,6 @@ function openHelp(i){
   helpI=((i??helpI)+HELP.length)%HELP.length;const h=HELP[helpI];
   mode={t:'help'};
   dlg(`${helpI+1} из ${HELP.length}. ${h[0]}`,h[1],`<div class="hp">${h[2]()}<span class="fg">👆</span></div><p class="hint" style="margin:0">${h[3]}</p><div class="hdots">${HELP.map((_,j)=>`<i class="${j===helpI?'on':''}"></i>`).join('')}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button data-v="hp">‹ Назад</button><button class="pri" data-v="hn">Дальше ›</button></div><button data-v="x">Закрыть</button>`);
-  clearTimeout(helpT);helpT=setTimeout(()=>{if(mode?.t==='help'&&$('dlg').open&&helpI<HELP.length-1)openHelp(helpI+1)},9000);
 }
 $('help').onclick=()=>openHelp(0);
 $('dlg').addEventListener('close',()=>clearTimeout(helpT));
