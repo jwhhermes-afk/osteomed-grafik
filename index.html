@@ -177,6 +177,8 @@ dialog h3{font-size:20px}
 .mc small.x{color:#c00}.mc small.z{color:#777}
 .mc:not(.e):hover{box-shadow:0 0 0 3px var(--main)}
 @media(max-width:700px){.mc{min-height:60px}.mc small{font-size:2.3vw;line-height:1.25;padding:1px 2px;font-weight:600;overflow:hidden;text-overflow:clip;white-space:nowrap}.mc .md{font-size:2.6vw;padding:1px 3px}.mh{font-size:2.8vw;padding:3px 0}}
+.prob{all:unset;display:block;cursor:pointer;width:100%;font:inherit}.prob u{color:var(--main);white-space:nowrap;font-size:13px}
+#dOpts ul{margin:6px 0 10px;padding-left:20px}
 </style>
 </head>
 <body>
@@ -531,14 +533,21 @@ function vSched(){
   if(!g)return h;
   // проблемы
   const P=[];const N=dim();  const md=[];for(let d=1;d<=N;d++)if(missOn(d))md.push(d);
-  S.emps.forEach(e=>{if(st[e.id].bad)P.push(`${esc(e.name)} стоит в день, когда просила выходной: <b>${st[e.id].bad}</b>`)});
-  S.emps.forEach(e=>{if(e.min&&st[e.id].n<+e.min)P.push(`${esc(e.name)}: всего <b>${st[e.id].n}</b> смен, а нужно не меньше ${e.min}`)});
-  S.emps.forEach(e=>{if(e.max&&st[e.id].n>+e.max)P.push(`${esc(e.name)}: <b>${st[e.id].n}</b> смен, больше нормы ${e.max}`)});
-  const tb=twoBreaks();if(tb)P.push(`Недель, где кому-то не досталось 2 выходных подряд: <b>${tb}</b>`);
-  const rb=rowBreaks();if(rb)P.push(`Кто-то работает больше разрешённого дней подряд: <b>${rb}</b> раз`);
+  PD=[];
+  const dl_=a=>a.map(d=>`${d} ${MONG[S.m]} (${WD[dow(d)]})`).join(', ');
+  const B=(v,t)=>`<button data-v="r:${v}">${t}</button>`;
+  const add=(t,title,det,acts)=>{PD.push({title,det:det+(acts&&acts.length?'<p><b>Варианты, нажмите, чтобы применить:</b></p>'+acts.join(''):'')});P.push(`<button class="prob" data-a="prob" data-v="${PD.length-1}">${t} <u>подробнее ›</u></button>`)};
+  S.emps.forEach(e=>{if(st[e.id].bad){const ds=[];for(let d=1;d<=N;d++)if(works(d,e.id)&&e.off[K(d)]===1)ds.push(d);
+    add(`${esc(e.name)} стоит в день, когда просила выходной: <b>${ds.length}</b>`,e.name+': стоит в день выходного',`<p>Человек просил выходной, но день никем другим закрыть не удалось:</p><p><b>${dl_(ds)}</b></p><p class="hint">Если убрать человека из дня, в этот день может не хватить людей.</p>`,ds.map(d=>B(`off:${e.id}:${d}`,`Убрать ${esc(e.name)} из ${d} ${MONG[S.m]}`)))}});
+  S.emps.forEach(e=>{if(e.min&&st[e.id].n<+e.min)add(`${esc(e.name)}: всего <b>${st[e.id].n}</b> смен, а нужно не меньше ${e.min}`,e.name+': мало смен',`<p>Стоит смен: <b>${st[e.id].n}</b>, а в правилах «не меньше ${e.min}».</p><p class="hint">Почему так: не хватило свободных дней из-за выходных, «не больше дней подряд» или «2 выходных подряд». Попробуйте снять одно из этих правил у этого человека или уменьшить «не меньше смен», потом «Составить заново».</p>`,[B(`min:${e.id}:${st[e.id].n}`,`Сделать минимум ${st[e.id].n} (сколько есть) и составить заново`),B(`min:${e.id}:`,'Убрать минимум и составить заново')])});
+  S.emps.forEach(e=>{if(e.max&&st[e.id].n>+e.max)add(`${esc(e.name)}: <b>${st[e.id].n}</b> смен, больше нормы ${e.max}`,e.name+': много смен',`<p>Стоит смен: <b>${st[e.id].n}</b>, а в правилах «не больше ${e.max}».</p><p class="hint">Обычно так выходит после ручных правок или когда больше некого поставить. Увеличьте «не больше смен» или уберите человека из лишних дней.</p>`,[B(`max:${e.id}:${st[e.id].n}`,`Поднять максимум до ${st[e.id].n} и составить заново`),B(`max:${e.id}:`,'Убрать максимум и составить заново')])});
+  const tb=twoBreaks();if(tb){const L=[],L2=[];S.emps.filter(e=>e.two&&e.role==='normal').forEach(e=>weeks().forEach(wk=>{if(wk.length<2||prevPair(e,wk))return;let ok=false;for(let i=0;i<wk.length-1;i++)if(!works(wk[i],e.id)&&!works(wk[i+1],e.id))ok=true;if(!ok)L2.push(e.id),L.push(`<li><b>${esc(e.name)}</b>: неделя ${wk[0]}–${wk[wk.length-1]} ${MONG[S.m]}</li>`)}));
+    add(`Недель, где кому-то не досталось 2 выходных подряд: <b>${tb}</b>`,'Нет 2 выходных подряд',`<p>Вот у кого и в какой неделе (неделя с ${WDG[S.wk??4]}):</p><ul>${L.join('')}</ul><p class="hint">Что можно сделать: у этого человека снять «2 выходных подряд», или уменьшить число людей в какие-то дни этой недели.</p>`,[...new Set(L2)].map(id=>{const e=empById(id);return B(`two:${id}`,`Снять «2 выходных подряд» у ${esc(e.name)} и составить заново`)}))}
+  const rb=rowBreaks();if(rb){const L=[],L2=[];S.emps.filter(e=>e.role!=='fixed'&&lim(e)).forEach(e=>{let sr=prevStreak(e),a=[];for(let d=1;d<=N;d++){if(works(d,e.id)){sr++;a.push(d);if(sr===lim(e)+1)L2.push(e.id),L.push(`<li><b>${esc(e.name)}</b>: больше ${lim(e)} дн. подряд, около ${dl_([d])}</li>`)}else{sr=0;a=[]}}});
+    add(`Кто-то работает больше разрешённого дней подряд: <b>${rb}</b> раз`,'Слишком много дней подряд',`<ul>${L.join('')}</ul><p class="hint">Что можно сделать: в карточке человека разрешить на 1 день больше подряд, или поставить на один из этих дней другого.</p>`,[...new Set(L2)].map(id=>{const e=empById(id);return B(`row:${id}`,`Разрешить ${esc(e.name)} ${lim(e)+1} дн. подряд и составить заново`)}))}
   const askT=S.emps.reduce((a,e)=>a+st[e.id].ask,0),askO=S.emps.reduce((a,e)=>a+st[e.id].askOk,0);
   const RS=S.emps.filter(e=>e.role==='reserve'&&st[e.id].n).map(e=>`${esc(e.name)} закрывает ${st[e.id].n} дн., где больше некому`);
-  h+=P.length?`<div class="warn">${P.map(p=>`<p>${p}</p>`).join('')}</div>`:md.length?'':`<div class="ok">Все дни закрыты, правила соблюдены${askT?`, выходные «по возможности» учтены ${askO} из ${askT}`:''}.</div>`;
+  h+=P.length?`<div class="warn">${P.map(p=>`<p>${p}</p>`).join('')}<p class="hint" style="margin:4px 0 0">Нажмите на строку, чтобы увидеть подробности.</p></div>`:md.length?'':`<div class="ok">Все дни закрыты, правила соблюдены${askT?`, выходные «по возможности» учтены ${askO} из ${askT}`:''}.</div>`;
   if(RS.length)h+=`<p class="hint" style="margin:-4px 0 8px">${RS.join('. ')}.</p>`;
   if(md.length){
     h+=`<div class="warn"><p><b>Не удалось закрыть ${md.length} дн.</b> Программа не нашла, кого поставить, не нарушая правил. Выберите вариант:</p>`;
@@ -661,6 +670,13 @@ function openNeed(d){
 $('dlg').addEventListener('close',()=>{if(mode?.t==='file'&&!mode.done){mode.done=true;mode.res('no')}});
 $('dOpts').addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b||!mode)return;const v=b.dataset.v;
+  if(mode.t==='info'&&v.startsWith('r:')){
+    const[,t,id,x]=v.split(':'),e=empById(id);$('dlg').close();if(!e)return;
+    if(t==='off'){push();const k=K(+x);S.sched[k]=(S.sched[k]||[]).filter(i=>i!==id);S.locks[k+'|'+id]='off';save();render();toast('Убрано');return}
+    push();
+    if(t==='min')e.min=x?String(x):'';else if(t==='max')e.max=x?String(x):'';else if(t==='two')e.two=false;else if(t==='row'){e.rowOn=true;e.row=lim(e)+1}
+    save();generate();return;
+  }
   if(mode.t==='help'&&v!=='x'){openHelp(helpI+(v==='hn'?1:-1));return}
   if(mode.t==='file'){
     const m=mode;m.done=true;$('dlg').close();const C=window.Capacitor.Plugins;
@@ -725,6 +741,7 @@ $('view').addEventListener('click',async ev=>{
     case 'refl':{push();const pre=`${S.y}-${pad(S.m+1)}-`;Object.keys(S.flk).forEach(k=>{if(k.startsWith(pre))delete S.flk[k]});assignFloor();save();render();toast('2 этаж распределён заново');break}
     case 'pinAll':{push();for(let d=1;d<=dim();d++){const k=K(d);(S.sched[k]||[]).forEach(id=>{if(!S.locks[k+'|'+id])S.locks[k+'|'+id]='on'})}save();render();toast('Весь график закреплён');break}
     case 'unpin':{push();const pre=`${S.y}-${pad(S.m+1)}-`;Object.keys(S.locks).forEach(k=>{if(k.startsWith(pre))delete S.locks[k]});save();render();toast('Закрепление снято');break}
+    case 'prob':{const q=PD[+v];if(q){mode={t:'info'};dlg(q.title,'',q.det+'<button class="pri" data-v="x">Понятно</button>')}break}
     case 'wk':push();S.wk=+v;save();render();break;
     default:if(a.startsWith('def')){push();const w=+a.slice(3);S.def[w]=Math.max(0,Math.min(5,S.def[w]+ +v));save();render()}
   }
@@ -822,6 +839,7 @@ const HELP=[
  ['Второй этаж','Включите в «Днях клиники» → «Второй этаж». В окне дня блок «Кто на 2 этаже»: нажмите на имя, чтобы поставить другого. Если работает один человек, 2 этаж пустой.',()=>'<div class="r">Карина</div><div class="r t">Татьяна <b>2 эт.</b></div><div class="r">Иван</div>','«Перераспределить 2 этаж» заново раздаёт его поровну.'],
  ['PDF, Excel, текст','Внизу раздела «График»: «PDF для печати», «Excel», «Копировать текстом» (для WhatsApp). На телефоне спросит: сохранить или отправить.',()=>'<div class="r t" style="font-weight:700">PDF для печати</div><div class="r">Excel</div><div class="r">Копировать текстом</div>','На компьютере файл сохраняется в «Загрузки».']
 ];
+let PD=[];
 let helpI=0,helpT=null;
 function openHelp(i){
   helpI=((i??helpI)+HELP.length)%HELP.length;const h=HELP[helpI];
