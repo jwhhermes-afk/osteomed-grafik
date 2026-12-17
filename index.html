@@ -111,6 +111,8 @@ table.g{border-collapse:separate;border-spacing:0;font-size:14px}
 .cal button.k0{background:var(--card);color:var(--mut)}
 .cal button.ov{border:2px solid var(--main)}
 .cal button em{font-style:normal;font-size:19px;font-family:Manrope,sans-serif;font-weight:800}
+.cal button .oi{font-size:12px;font-weight:700;letter-spacing:.5px;white-space:nowrap;overflow:hidden;max-width:100%}.cal button .oi i{font-style:normal;color:var(--acc)}
+.oall{margin:10px 0 0;padding:0;list-style:none}.oall li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.oall li small{display:block;color:var(--mut);font-size:14px}
 .leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:10px}
 .leg i{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:6px}
 .fixd{border-top:1px solid light-dark(#f3c9bd,#4a2a20);padding-top:8px;margin-top:8px}.fixb{display:grid;gap:6px;margin-top:6px}.fixb button{text-align:left;display:grid;font-size:16px;min-height:52px;padding:6px 14px;background:var(--bg)}.fixb small{font-weight:400;color:var(--mut);font-size:14px}
@@ -543,7 +545,8 @@ function render(){
   document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('back').hidden=!s;$('logo').hidden=!!s;
   let h='';
-  if(WIDE()){$('back').hidden=true;$('logo').hidden=false;V.sub=null;
+  if(s&&s.t==='offall'){$('ttl').textContent='Выходные всех';h=vOffAll();if(WIDE()){$('back').hidden=true;$('logo').hidden=false}}
+  else if(WIDE()){$('back').hidden=true;$('logo').hidden=false;V.sub=null;
     if(t==='admins'){$('ttl').textContent='Администраторы';h=vAdminsWide()}
     else if(t==='days'){$('ttl').textContent='Дни клиники';h=vDays()}
     else{$('ttl').textContent='График';h=vSched()}
@@ -561,7 +564,7 @@ function render(){
 function vSched(){
   const g=has(),{st,miss}=stats();let h=monthBar();
   if(!g)h+=`<div class="steps"><b>Как составить график на ${MON[S.m].toLowerCase()}</b><ol>
-    <li>Внизу откройте «Администраторы», нажмите на человека, потом «Календарь выходных» и отметьте дни, когда ему нужен выходной.</li>
+    <li>Внизу откройте «Администраторы», нажмите «Выходные всех на одном экране» и отметьте, кто в какой день просит выходной.</li>
     <li>Откройте «Дни клиники» и проверьте, сколько администраторов нужно в каждый день.</li>
     <li>Вернитесь сюда и нажмите большую кнопку.</li></ol></div>`;
   h+=`<button class="big" data-a="gen">${g?'Составить заново':'Составить график'}</button>`;
@@ -622,7 +625,7 @@ function vSched(){
 }
 
 function vAdmins(){
-  return '<p class="hint" style="margin:0 0 12px">Нажмите на человека, чтобы открыть его правила и календарь выходных.</p><div class="alist">'+
+  return offAllBtn()+'<p class="hint" style="margin:0 0 12px">Нажмите на человека, чтобы открыть его правила и календарь выходных.</p><div class="alist">'+
     S.emps.map(e=>{const o=offCount(e);return `<button class="arow" data-a="open" data-v="${e.id}"><span class="ava" style="background:${roleCol(e)}">${esc((e.name||'?').trim()[0]||'?')}</span><span><b>${esc(e.name)||'Без имени'}</b><small>${esc(summary(e))}</small>${o?`<small>Выходных в ${MONG[S.m].replace(/я$/,'е').replace(/а$/,'е')} отмечено: ${o}</small>`:''}</span><i>›</i></button>`}).join('')+
     '</div><div class="btns"><button class="pri" data-a="add">+ Добавить администратора</button></div>';
 }
@@ -630,7 +633,29 @@ function vAdmins(){
 function vAdminsWide(){
   if(!empById(V.sel))V.sel=S.emps[0]?.id||null;const e=empById(V.sel);
   const list=S.emps.map(x=>{const o=offCount(x);return `<button class="arow ${x.id===V.sel?'sel':''}" data-a="open" data-v="${x.id}"><span class="ava" style="background:${roleCol(x)}">${esc((x.name||'?').trim()[0]||'?')}</span><span><b>${esc(x.name)||'Без имени'}</b><small>${esc(summary(x))}</small>${o?`<small>Выходных отмечено: ${o}</small>`:''}</span><i>›</i></button>`}).join('');
-  return `<div class="split"><div><div class="alist">${list}</div><div class="btns"><button class="pri" data-a="add">+ Добавить администратора</button></div></div><div>${e?vAdmin(e)+'<h2>Календарь выходных</h2>'+vACal(e,true):'<p class="hint">Добавьте первого администратора.</p>'}</div></div>`;
+  return `<div class="split"><div>${offAllBtn()}<div class="alist">${list}</div><div class="btns"><button class="pri" data-a="add">+ Добавить администратора</button></div></div><div>${e?vAdmin(e)+'<h2>Календарь выходных</h2>'+vACal(e,true):'<p class="hint">Добавьте первого администратора.</p>'}</div></div>`;
+}
+const offAllBtn=()=>`<button class="big" style="margin:0 0 14px" data-a="offall">Выходные всех на одном экране</button>`;
+/* все просьбы о выходных на одном календаре */
+function vOffAll(){
+  const N=dim(),E=S.emps;
+  let h=monthBar()+'<p class="hint" style="margin:0 0 8px">Нажмите на день и отметьте, кто в этот день просит выходной.</p><div class="cal">'+['пн','вт','ср','чт','пт','сб','вс'].map(x=>`<b>${x}</b>`).join('');
+  for(let i=0;i<(dow(1)+6)%7;i++)h+='<span></span>';
+  for(let d=1;d<=N;d++){const k=K(d),o=E.filter(e=>e.off[k]);
+    const ini=o.slice(0,3).map(e=>{const c=esc((e.name||'?').trim()[0]||'?');return e.off[k]===2?`<i>${c}</i>`:c}).join('')+(o.length>3?'+':'');
+    h+=`<button data-a="offd" data-v="${d}" class="${o.length?'ov':''}" aria-label="${d}: просят выходной ${o.length}"><small>${d}</small><span class="oi">${ini||'&nbsp;'}</span></button>`}
+  h+='</div><div class="leg"><span>Буква — первая буква имени</span><span><i style="border:2px dashed var(--acc)"></i>по возможности</span></div>';
+  const L=E.map(e=>{const a=[],b=[];for(let d=1;d<=N;d++){const v=e.off[K(d)];if(v===1)a.push(d);else if(v===2)b.push(d)}
+    return a.length||b.length?`<li><b>${esc(e.name)}</b><small>${a.length?'нужен выходной: '+a.join(', '):''}${a.length&&b.length?' · ':''}${b.length?'по возможности: '+b.join(', '):''}</small></li>`:''}).join('');
+  h+=`<h2>Кто что просил в ${MONG[S.m].replace(/я$/,'е').replace(/а$/,'е')}</h2>`+(L?`<ul class="oall">${L}</ul>`:'<p class="hint">Пока никто не просил выходной.</p>');
+  h+='<div class="btns"><button class="pri" data-a="offdone">Готово</button></div>';
+  return h;
+}
+const OFFT=['без отметки','нужен выходной','по возможности'];
+function openOffDay(d){
+  mode={t:'offd',d};const k=K(d);
+  dlg(dayName(d),'Нажмите на имя: первый раз — «нужен выходной», второй — «по возможности», третий — убрать.',
+    S.emps.map(e=>{const v=e.off[k]||0;return `<button class="pick" data-v="o:${e.id}" aria-pressed="${!!v}"><span class="bx">${v===1?'✓':v===2?'?':''}</span><span>${esc(e.name)}<br><small style="margin:0;${v?'color:var(--acc)':''}">${OFFT[v]}</small></span></button>`}).join('')+'<button class="pri" data-v="x">Готово</button>');
 }
 function vAdmin(e){
   const R=[['normal','Обычный график','Программа сама ставит в график по правилам ниже'],['fixed','Постоянные дни','Всегда работает в выбранные дни недели'],['reserve','Резерв','Ставится, только если день больше некем закрыть']];
@@ -731,6 +756,11 @@ $('dOpts').addEventListener('click',ev=>{
     else if(v.startsWith('n:')){const n=Math.max(0,Math.min(5,needOn(d)+ +v.slice(2)));if(n===S.def[dow(d)])delete S.need[k];else S.need[k]=n}
     save();render();openDay(d);return;
   }
+  if(mode.t==='offd'&&v.startsWith('o:')){
+    const e=empById(v.slice(2)),k=K(mode.d);if(!e)return;push();
+    const n=((e.off[k]||0)+1)%3;if(n)e.off[k]=n;else delete e.off[k];
+    save();render();openOffDay(mode.d);return;
+  }
   if(mode.t==='need'){push();const k=K(mode.d);if(v==='def')delete S.need[k];else S.need[k]=+v;$('dlg').close();save();render()}
 });
 
@@ -764,6 +794,9 @@ $('view').addEventListener('click',async ev=>{
     case 'cm':calMode=+v;render();break;
     case 'mark':{push();const k=K(+v);if(calMode)e.off[k]=calMode;else delete e.off[k];save();render();break}
     case 'need':openNeed(+v);break;
+    case 'offall':go('admins',{t:'offall'});break;
+    case 'offd':openOffDay(+v);break;
+    case 'offdone':go('admins');break;
     case 'row':push();e.row=Math.max(1,Math.min(14,(+e.row||2)+ +v));save();render();break;
     case 'rowOn':push();e.rowOn=e.rowOn===false;save();render();break;
     case 'fix':{const[d,id]=v.split('|');push();const k=K(+d);(S.sched[k]||(S.sched[k]=[])).push(id);S.locks[k+'|'+id]='on';save();render();toast('Поставлено');break}
@@ -867,7 +900,7 @@ paintTheme();
 const HELP=[
  ['Составить график за минуту','Всё делается в 3 шага: проверить людей, проверить дни, нажать большую кнопку.',()=>'<div class="r">1. Администраторы</div><div class="r">2. Дни клиники</div><div class="r t">3. График → «Составить график»</div>','Внизу на телефоне и слева на компьютере три раздела.'],
  ['Администраторы','Откройте «Администраторы», нажмите на имя. Там меняют имя, нагрузку, «не больше дней подряд», минимум смен. «+ Добавить» добавляет нового, «Удалить» убирает.',()=>'<div class="r">Карина <b>поменьше</b></div><div class="r t">Иван <b>побольше</b></div><div class="r">Марина <b>пн ср пт</b></div>','На компьютере список слева, правила справа, всё на одном экране.'],
- ['Нужен выходной','В карточке человека нажмите «Календарь выходных». Выберите «Нужен выходной» и нажимайте дни. Делайте это до составления графика.',()=>'<div class="nv"><span class="t">Нужен выходной</span><span>По возможности</span><span>Стереть</span></div><div class="dn"><i>1</i><i>2</i><i class="t">3</i><i>4</i><i>5</i><i>6</i><i>7</i></div>','Заштрихованный день: человек в этот день не работает.'],
+ ['Нужен выходной','«Администраторы» → «Выходные всех на одном экране». Нажмите на день и на имя: один раз — нужен выходной, второй — по возможности, третий — убрать. Делайте это до составления графика.',()=>'<div class="dn"><i>1</i><i>2</i><i class="t">3<br>ТВ</i><i>4</i><i>5</i><i>6</i><i>7</i></div><div class="r t">Татьяна <b>нужен выходной</b></div><div class="r">Василина <b>по возможности</b></div>','Ниже календаря список: кто какие дни просил. В карточке человека тоже есть его «Календарь выходных».'],
  ['Сколько людей в день','Раздел «Дни клиники». Нажмите на число дня и выберите, сколько нужно. «0» значит клиника не работает. Сверху можно задать «обычно» по дням недели.',()=>'<div class="dn"><i>1<br>3</i><i>2<br>3</i><i class="t">3<br>0</i><i>4<br>3</i><i>5<br>2</i><i>6<br>2</i><i>7<br>1</i></div>','Дни, которые вы меняли руками, выделены.'],
  ['Составить график','В разделе «График» нажмите большую кнопку. Через пару секунд всё готово. Не понравилось, нажмите «Составить заново».',()=>'<div class="r t" style="justify-content:center;font-weight:800;background:var(--main);color:#fff">Составить график</div><div class="r">1 · Карина, Иван, Татьяна</div><div class="r">2 · Марина, Василина</div>','Если какой-то день не закрылся, ниже будут варианты, что сделать.'],
  ['Поправить день','Нажмите на любой день: отметьте тех, кто работает. Ваши правки остаются, когда вы жмёте «Составить заново», если включено «Не стирать ручные правки» в «Днях клиники».',()=>'<div class="r">Карина <b>✓</b></div><div class="r t">Татьяна <b>✓</b></div><div class="r">Иван</div>','«Закрепить весь график» запоминает всё как есть.'],
