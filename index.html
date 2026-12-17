@@ -290,6 +290,9 @@ function generate(){
 }
 function tryOnce(){
   const N=dim(),E=S.emps,cnt={},streak={},sched={},rest={};let cost=0,miss=0,res=0;
+  // сколько дней подряд сразу после d человек уже закреплён вручную
+  const ahead=(e,d)=>{let n=0;for(let x=d+1;x<=N&&S.locks[K(x)+'|'+e.id]==='on';x++)n++;return n};
+  const tooLong=(e,d)=>lim(e)&&streak[e.id]+1+ahead(e,d)>lim(e);
   E.forEach(e=>{cnt[e.id]=0;streak[e.id]=prevStreak(e);rest[e.id]=new Set()});
   // правило «2 выходных подряд раз в неделю»: заранее выбираем пару дней
   E.filter(e=>e.two&&e.role==='normal').forEach(e=>{
@@ -314,21 +317,19 @@ function tryOnce(){
       let pick=null,ps=1e9;
       for(const e of E){
         if(e.role!=='normal'||lock(e)||e.off[k]===1||day.includes(e.id))continue;
-        if(lim(e)&&streak[e.id]>=lim(e)||rest[e.id].has(d))continue;
-        if(e.max!==''&&e.max!=null&&cnt[e.id]>=+e.max)continue;
+        if(tooLong(e,d)||rest[e.id].has(d))continue;
+        if(e.max&&cnt[e.id]>=+e.max)continue;
         let sc=cnt[e.id]/W(e)*10+(e.off[k]===2?45:0)+(streak[e.id]>0?2:0)+Math.random()*6;
         if(e.min&&cnt[e.id]<+e.min)sc-=(+e.min-cnt[e.id])/(N-d+1)*60;
         if(sc<ps){ps=sc;pick=e}
       }
       if(!pick){
-        for(const e of E){if(e.role!=='reserve'||lock(e)||e.off[k]===1||day.includes(e.id)||lim(e)&&streak[e.id]>=lim(e))continue;const sc=cnt[e.id]+(e.off[k]===2?45:0);if(sc<ps){ps=sc;pick=e}}
-        if(pick){res++;cost+=600}
+        for(const e of E){if(e.role!=='reserve'||lock(e)||e.off[k]===1||day.includes(e.id)||tooLong(e,d)||e.max&&cnt[e.id]>=+e.max)continue;const sc=cnt[e.id]+(e.off[k]===2?45:0);if(sc<ps){ps=sc;pick=e}}
       }
       if(!pick){ // запасной ход: можно взять день, отложенный под «2 выходных подряд», если правило ещё выполнится
         for(const e of E){
           if(e.role!=='normal'||lock(e)||e.off[k]===1||day.includes(e.id)||!rest[e.id].has(d))continue;
-          if(lim(e)&&streak[e.id]>=lim(e))continue;
-          if(e.max&&cnt[e.id]>=+e.max)continue;
+          if(tooLong(e,d)||e.max&&cnt[e.id]>=+e.max)continue;
           const sc=cnt[e.id]/W(e)*10+(e.off[k]===2?45:0)+Math.random()*3;if(sc<ps){ps=sc;pick=e}
         }
         if(pick)cost+=300;
@@ -356,7 +357,7 @@ function tryOnce(){
           if(lo.max&&cnt[lo.id]+1>+lo.max)continue;
           for(let d=1;d<=N;d++){
             const k=K(d);
-            if(!inD(hi.id,d)||inD(lo.id,d)||S.locks[k+'|'+hi.id]||S.locks[k+'|'+lo.id]||lo.off[k]===1)continue;
+            if(!inD(hi.id,d)||inD(lo.id,d)||S.locks[k+'|'+hi.id]||S.locks[k+'|'+lo.id]||lo.off[k])continue;
             if(!runOk(lo,d)||!twoOk(lo,d))continue;
             sched[k]=sched[k].filter(x=>x!==hi.id).concat(lo.id);cnt[hi.id]--;cnt[lo.id]++;moved=true;break;
           }
@@ -364,7 +365,24 @@ function tryOnce(){
       }
       if(!moved)break;
     }
+    // Светлана Сергеевна (резерв) — только подхват: если после выравнивания кто-то освободился, ставим его вместо резерва
+    for(let d=1;d<=N;d++){
+      const k=K(d);
+      for(const rs of E.filter(e=>e.role==='reserve'&&inD(e.id,d)&&!S.locks[k+'|'+e.id])){
+        const base=NM.filter(e=>W(e)===1).map(e=>cnt[e.id]),avg=base.length?base.reduce((a,b)=>a+b,0)/base.length:Infinity;
+        let pick=null,ps=1e9;
+        for(const e of NM){
+          if(inD(e.id,d)||S.locks[k+'|'+e.id]||e.off[k]===1||e.max&&cnt[e.id]>=+e.max)continue;
+          if(W(e)<1&&cnt[e.id]+1>=avg)continue; // «поменьше» остаётся меньше остальных
+          if(!runOk(e,d)||!twoOk(e,d))continue;
+          const sc=cnt[e.id]/W(e)+(e.off[k]===2?100:0);if(sc<ps){ps=sc;pick=e}
+        }
+        if(pick){sched[k]=sched[k].filter(x=>x!==rs.id).concat(pick.id);cnt[rs.id]--;cnt[pick.id]++}
+      }
+    }
   }
+  E.forEach(e=>{if(e.role!=='reserve')return;for(let d=1;d<=N;d++)if((sched[K(d)]||[]).includes(e.id)&&!S.locks[K(d)+'|'+e.id])res++});
+  cost+=res*600;
   const c=E.filter(e=>e.role==='normal').map(e=>cnt[e.id]/W(e));
   if(c.length)cost+=(Math.max(...c)-Math.min(...c))*120;
   E.forEach(e=>{if(e.min&&cnt[e.id]<+e.min)cost+=(+e.min-cnt[e.id])*3000});
@@ -411,7 +429,7 @@ function options(d){
 }
 function asText(){
   let t=`График администраторов, ${MON[S.m]} ${S.y} (${fmtT(S.start)}–${fmtT(S.end)})\n\n`;
-  for(let d=1;d<=dim();d++){const m=missOn(d);t+=`${d} ${MONG[S.m]}, ${WD[dow(d)]}: ${staff(d).map(e=>nm2(e,d)).join(', ')||'—'}${m?` (не хватает ${m})`:''}\n`}
+  for(let d=1;d<=dim();d++){const m=missOn(d);t+=`${d} ${MONG[S.m]}, ${WD[dow(d)]}: ${staff(d).map(e=>nm2(e,d)).join(', ')||(needOn(d)===0?'не работаем':'—')}${m?` (не хватает ${m})`:''}\n`}
   return t;
 }
 function xlsx(){
@@ -456,9 +474,9 @@ async function calCanvas(){
   x.fillStyle='#000';x.font=F(800,70);x.fillText(`График администраторов, ${MON[S.m]} ${S.y}`,m,m-20);
   x.font=F(400,38);x.fillStyle='#444';x.fillText(`Клиника «Остеомед», ${fmtT(S.start)}–${fmtT(S.end)}`,m,m+62);
   const top=m+130,hd=90,db=76,cw=(W-2*m)/7,ch=(H-top-hd-m)/rows-db,YEL='#ffe600';
-  let FS=60;x.font=F(600,FS);const all=[];for(let d=1;d<=N;d++){staff(d).forEach(e=>all.push(e.name))}
+  let FS=60,ln=3;const all=[];for(let d=1;d<=N;d++){const a=staff(d);a.forEach(e=>all.push(nm2(e,d)));ln=Math.max(ln,a.length+(missOn(d)?1:0))}
   while(FS>30&&all.some(t=>{x.font=F(600,FS);return x.measureText(t).width>cw-40})){FS-=2}
-  FS=Math.min(FS,(ch-30)/3.6);
+  FS=Math.min(FS,(ch-30)/(ln*1.25));
   // строка дней недели
   ['понедельник','вторник','среда','четверг','пятница','суббота','воскресенье'].forEach((n,i)=>{
     x.fillStyle=YEL;x.fillRect(m+i*cw,top,cw,hd);x.fillStyle='#000';x.font=F(800,48);x.fillText(n,m+i*cw+20,top+20)});
